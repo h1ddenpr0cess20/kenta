@@ -14,7 +14,7 @@ import { town } from './town.js';
  *
  * `buildPlace` makes one for a stage: `{ def, group, enter(), leave(), update(dt, time, focus) }`.
  */
-import { createOcean, SEAS } from 'madness-engine/ocean';
+import { createOcean, SEAS, SKIES, mixSky } from 'madness-engine/ocean';
 import { KEY } from 'madness-engine/stage';
 import { paintSky } from 'madness-engine/textures/skies/skyline';
 import { paintRoom } from 'madness-engine/textures/rooms/venue';
@@ -173,15 +173,27 @@ export const PLACES = Object.freeze([
   },
   {
     id: 'home', name: 'Oshiro Dojo', blurb: 'His own. Coral walls, shisa on the gate, the sea below, and the floats in his father\'s orange.',
-    ring: 5, music: 'home', film: FILMS.clean, weather: { ...WEATHER.petals, size: 0.035, flakes: 160 }, fog: ['#e0a080', 0.005],
-    sea: { sea: 'glass', sky: 'dusk', y: -2.6 },
+    ring: 5, music: 'home', film: FILMS.clean, weather: { ...WEATHER.petals, size: 0.014, flakes: 100 }, fog: ['#e0a080', 0.005],
+    sea: { sea: 'glass', sky: mixSky(SKIES.dawn, SKIES.noon, .24), y: -2.6 },
     // The edge of the veranda, to sit on.
     marks: { 'porch-left': [-0.8, -6.72], 'porch-right': [0.8, -6.72] },
     make: home,
   },
 ]);
 
-export const TOWN = { ...PLACES[0], id: 'town', name: 'Hamasaki', make: town, sea: { sea: 'calm', sky: 'noon', y: -1.4 }, fog: ['#b3d3da', .009], film: { ...FILMS.memory, filter: 'saturate(1.09)', grain: .025 } };
+// A low afternoon sun from the water catches the joinery under the eaves.
+const afternoon = {
+  ...SKIES.noon,
+  sun: { at:[34,107], color:'#ffdda4', strength:2.75 },
+  zenith:'#245698', horizon:'#feddbf',
+  cloud:{color:'#fff0d3',cover:.43},
+  light:{ hemisphere:{sky:'#d7e6ff',ground:'#76574a',intensity:.98}, key:{color:'#fff1d1',intensity:2.35} },
+};
+export const TOWN = {
+  ...PLACES[0], id: 'town', name: 'Hamasaki', make: town,
+  sea: { sea: 'calm', sky: afternoon, y: -1.4 }, fog: ['#a9b6be', .006],
+  film: { ...FILMS.clean, filter:'saturate(1.14) contrast(1.08)', grain:.018 },
+};
 export const placeById = (id) => PLACES.find((p) => p.id === id) ?? PLACES[0];
 
 // ———————————————————————————————————————————————— building them
@@ -212,11 +224,11 @@ export function buildPlace(GFX, stage, def, shared = {}) {
   group.name = `place ${def.id}`;
   const kit = createKit(GFX), flat = createKit(GFX), stamps = createStamps(GFX);
   const lamps = [], live = [];
-  const ctx = { GFX, kit, flat, stamps, group, lamps, live, lamp: (at, color, o) => lampAt(lamps, at, color, o), add: (o) => { group.add(o); return o; } };
-  def.make(ctx);
+  const ctx = { GFX, sign, kit, flat, stamps, group, lamps, live, lamp: (at, color, o) => lampAt(lamps, at, color, o), add: (o) => { group.add(o); return o; } };
+  const details = def.make(ctx);
   if (!kit.empty) group.add(kit.build({ name: `${def.id} kit` }));
   if (!flat.empty) group.add(flat.build({ name: `${def.id} flat`, castShadow: false }));
-  group.add(stamps.build({ name: `${def.id} stamps` }));
+  group.add(stamps.build({ focus: def.id === 'town' ? live : null, name: `${def.id} stamps` }));
 
   const slots = stage.fixtureLights ?? [];
   const fog = def.fog ? new GFX.FogExp2(def.fog[0], def.fog[1]) : null;
@@ -224,7 +236,7 @@ export function buildPlace(GFX, stage, def, shared = {}) {
   let ocean = null;
 
   return {
-    def, group,
+    def, group, ...details,
     /** Puts it on the stage, in its light. */
     enter() {
       stage.scene.add(group);
@@ -256,7 +268,7 @@ export function buildPlace(GFX, stage, def, shared = {}) {
     /** Once a frame: the sea, the boats, the water, and the nearest lamps lit for real round `focus`. */
     update(dt, time, focus) {
       ocean?.update(dt);
-      for (const f of live) f(dt, time);
+      for (const f of live) f(dt, time, focus);
       const near = lamps.map((l) => [(l.x - focus.x) ** 2 + (l.z - focus.z) ** 2, l]).sort((p, q) => p[0] - q[0]);
       slots.forEach((L, i) => {
         const l = near[i]?.[1];

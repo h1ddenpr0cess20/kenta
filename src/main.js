@@ -14,6 +14,8 @@ import { padLabel } from 'madness-engine/gamepad';
 
 import { FIGHT_VIEW, createFightCamera } from './camera.js';
 import { explore, townPeople } from './explore.js';
+import './presentation.css';
+import { activities } from './journey.js';
 import { TOWN, placeById, buildPlace } from './places.js';
 import { treesReady } from './world.js';
 import { personById, kentaById } from './cast.js';
@@ -138,10 +140,11 @@ function upload(f) {
  * up meanwhile, so it is made here, behind black and the sign, and never in the middle of a scene, a walk or a
  * menu. Stops early once `alive()` is false (what wanted them was left).
  */
-async function ready(defs, alive = () => true) {
-  for (const def of new Set(defs)) {
+async function ready(defs, alive = () => true, progress = null) {
+  for (const [index, def] of [...new Set(defs)].entries()) {
     if (!alive()) return;
     if (!def || roster.built(def)) continue;
+    progress?.(index + 1);
     const f = bodyFor(def);
     upload(f);
     roster.release(f);
@@ -223,10 +226,11 @@ const preview = (() => {
         }
         // (Looked at from a little to his left, so he stands to the right of the title.)
         const yaw = 0.3 + Math.sin(clock * 0.08) * 0.22;
+        const offset = Math.min(1.5, Math.max(0, (innerWidth / innerHeight - .68) * 2));
         view.aim.yaw = yaw;
         view.aim.pitch = 0.1;
-        view.aim.zoom = 0.62;
-        stage.target.set(0.2 - Math.cos(yaw) * 1.5, 1.3, -5.4 + Math.sin(yaw) * 1.5);
+        view.aim.zoom = 0.57;
+        stage.target.set(0.2 - Math.cos(yaw) * offset, 1.3, -5.4 + Math.sin(yaw) * offset);
       } else if (kind === 'person' && f) {
         f.place(0, 0, 0.45);
         // Whole, and to the right of the cards and the panel beside them.
@@ -257,9 +261,18 @@ function stopExploring() {
   roaming?.dispose();
   roaming = null;
 }
-function journeyMenu(title, sub, options) {
+function journeyMenu(title, sub, options, closable = false, atlas = null) {
   const panel = S.resultsScreen(game, { title, tone:'gold', sub, options });
   panel.el.classList.add('journal-page');
+  if (atlas) panel.el.append(atlas);
+  const press = panel.press;
+  panel.press = name => {
+    if (closable && ['back','pause','moves'].includes(name)) {
+      open(null);
+      return true;
+    }
+    return press(name);
+  };
   open(panel);
 }
 /** Into town: the town and everyone out in it made first, behind black and the sign, then a fade up on Kenta. */
@@ -274,12 +287,18 @@ async function enterTown() {
     talk.black(true);
     forging.classList.add('on');
     await frames(2);
-    if (!places.has('town') && alive()) { builtPlace('town'); await frames(1); }
-    await ready(people, alive);
+    if (!places.has('town') && alive()) {
+      forging.textContent = 'Opening the harbor…';
+      await frames(1);
+      builtPlace('town');
+      await frames(1);
+    }
+    await ready(people, alive, n => { forging.textContent = `Gathering the cast  ·  ${n} / ${people.length}`; });
+    forging.textContent = 'Getting ready…';
     forging.classList.remove('on');
     if (!alive()) return;
   }
-  usePlace('town');
+  usePlace('town').dressTown(save.journey.ending, activities(save.journey).find(t=>t.kind==='crossing'));
   sound.music('harbor');
   roaming = explore({ stage, roster, input:p1, game, menu:journeyMenu, fight:startFight, stop:stopExploring, project:toScreen });
   if (making) talk.fade('in', 0.5);

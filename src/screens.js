@@ -278,7 +278,8 @@ export function howToScreen(game, { onBack }) {
   const body = h('div', { class: 'help card', html: `
     <h2>Explore Hamasaki</h2>
     <p>Walk with WASD or the left stick. Hold Shift or guard to run. Turn with Q and E or the right stick. Approach a marker and press Enter or the south button. Tab or Escape opens the journal. Progress saves automatically.</p>
-    <p>Gold marks a turning point in Kenta’s life. Green drills build strength until the next stage. Win a red match once per age and deliver blue parcels for lasting bonuses.</p>
+    <p>Select an activity in the journal to trace a route. Gold marks a turning point in Kenta’s life. Green drills build strength until the next stage. Win a red match once per age and deliver blue parcels for lasting bonuses.</p>
+    <p>Follow the purple lanterns from the float shop to uncover the story of the night boats. Each clue opens a shortcut in Return trips. Finish the trail to choose where the town hangs six lights and earn a lasting 5% power boost.</p>
     <h2>Classic story</h2>
     <p>Kenta Oshiro, from fifteen to fifty-five: eight chapters, each a different time of his life, and he fights as he was then. A street kid swinging haymakers, a white belt learning to lunge, a doorman with elbows, a sensei with a spinning kick. What you choose in the talking is remembered, and some of it comes back.</p>
     <p>Some fights you have to win; the story waits for you, and you can try again. Some you may lose, and the story goes on another way. Sparring in the dojo has an aim of its own: land so many, or stand so long.</p>

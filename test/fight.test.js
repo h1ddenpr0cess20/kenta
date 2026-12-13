@@ -45,3 +45,18 @@ test('the difficulty scales the computer\'s blows', () => {
   assert.ok(soft > 0 && hard > 0, `both land (${soft}, ${hard})`);
   assert.ok(hard > soft * 2, `1.5× hits harder than 0.5× (${hard} vs ${soft})`);
 });
+
+test('a hit objective keeps its target and ends the spar on the requested hit',()=>{
+  const A=make('k19'), B=make('shinji');
+  const m=createMatch([A,B],{rounds:1,time:35,finish:false,objective:{hits:1}});
+  const idle={mx:0,mz:0};
+  m.start();
+  for(let i=0;i<400 && m.phase!=='fight';i++) m.update(1/60,[idle,idle]);
+  A.place(0,0,0);
+  B.place(0,1.1,Math.PI);
+  for(let i=0;i<90 && !m.goal.met;i++) m.update(1/60,[i===0?{...idle,light:true}:idle,idle]);
+  assert.equal(m.goal.hits,1);
+  assert.equal(m.goal.landed,1);
+  assert.equal(m.goal.met,true);
+  assert.equal(m.winner,0);
+});

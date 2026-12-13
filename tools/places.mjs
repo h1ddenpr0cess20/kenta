@@ -1,10 +1,10 @@
 // Builds every place headless (no painting, no ocean): how long each takes, how many meshes and vertices.
 //   node tools/places.mjs
 import * as GFX from 'madness-engine/gfx';
-import { PLACES, buildPlace } from '../src/places.js';
+import { PLACES, TOWN, buildPlace } from '../src/places.js';
 
 const stage = { scene: new GFX.Scene(), fixtureLights: [], film: { set() {} }, keyFrom: new GFX.Vector3(), setMood() {} };
-for (const def of PLACES) {
+for (const def of [...PLACES, TOWN]) {
   const t0 = performance.now();
   const p = buildPlace(GFX, stage, def);
   let meshes = 0, verts = 0;

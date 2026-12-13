@@ -12,6 +12,7 @@
  * Okinawa's trees are the engine's grove (the Ryukyu pine, fukugi, the cherry in bloom, the banyan, itajii), each
  * grown whole, a few of each kind, and drawn as copies: a place's pines are a few pines turned and sized.
  */
+import { shopfront } from './shopfront.js';
 import { createBuildings } from 'madness-engine/buildings';
 import { Batch, Mesher } from 'madness-engine/mesher';
 import { createKit } from 'madness-engine/kit';
@@ -103,6 +104,10 @@ export function createStamps(GFX) {
       const parts = { ...library.modelFor(type, { variant }).parts };
       for (const s of skip) delete parts[s];
       batch.stamp(parts, x, y, z, yaw, scale, tint);
+      if (type === 'machiya' || type === 'izakaya') {
+        const trim = template(`shop:${type}:${variant}`, m => shopfront(m, type, variant));
+        batch.stamp(trim, x, y, z, yaw, scale, tint);
+      }
     },
     /**
      * A tree or a boulder, about `size` meters tall: one of the grove's (pine, fukugi, cherry, banyan, itajii;
@@ -123,7 +128,7 @@ export function createStamps(GFX) {
     mesh(key, draw, x = 0, z = 0, { yaw = 0, scale = 1, tint = null, y = 0 } = {}) {
       batch.stamp(template(key, draw), x, y, z, yaw, scale, tint);
     },
-    build({ name = 'stamps', shadows = true } = {}) {
+    build({ name = 'stamps', shadows = true, focus = null } = {}) {
       const materials = worldMaterials(GFX);
       const group = new GFX.Group();
       group.name = name;
@@ -137,6 +142,16 @@ export function createStamps(GFX) {
         mesh.name = `${name}:${mat}`;
         group.add(mesh);
       }
+      // Outside the inlet's mist only keep the nearby instances in the draw list.
+      const refresh = [];
+      if (focus) {
+        let lastX = Infinity, lastZ = Infinity;
+        focus.push((dt, t, p) => {
+          if (Math.hypot(p.x-lastX, p.z-lastZ) < 4) return;
+          lastX=p.x; lastZ=p.z;
+          for (const update of refresh) update(p);
+        });
+      }
       for (const [key, standing] of groves) {
         const [kind, which] = key.split(':');
         const tree = cached(`grove:${key}`, () => treeGeometry(GFX, kind, Number(which) + 1));
@@ -146,6 +161,14 @@ export function createStamps(GFX) {
           const mesh = new GFX.InstancedMesh(geometry, material, standing.length);
           for (const [x, y, z, yaw, size, tint] of standing) mesh.add(x, y, z, yaw, size / tree.height, tint);
           mesh.update();
+          if (focus) refresh.push(p => {
+            mesh.count = 0;
+            for (const [x,y,z,yaw,size,tint] of standing) {
+              if ((x-p.x)**2 + (z-p.z)**2 < 78**2) mesh.add(x,y,z,yaw,size/tree.height,tint);
+            }
+            mesh.visible = mesh.count > 0;
+            if (mesh.visible) mesh.update();
+          });
           mesh.castShadow = shadows;
           mesh.receiveShadow = true;
           mesh.name = `${name}:${kind}:${part}`;
@@ -183,7 +206,7 @@ export function boat(GFX, kind, x, z, { yaw = 0, w = 2, d = 5, y = 0, scale = 1 
 
 /** A material from a painted floor (`FLOORS`: tatami, planks, asphalt, cobble, grass, dirt…), `repeat` times over. */
 export function floorMaterial(GFX, name, { repeat = 8, color = '#ffffff', roughness = 0.85, bumpScale = 0.6, ...o } = {}) {
-  const t = maps(GFX, name, FLOORS[name] ?? FLOORS.concrete, repeat);
+  const t = maps(GFX, name, FLOORS[name] ?? FLOORS.concrete, ...(Array.isArray(repeat) ? repeat : [repeat]));
   return new GFX.MeshStandardMaterial({ name: `floor ${name}`, color: new GFX.Color(color), roughness, ...(t.map ? { map: t.map, bumpMap: t.bump, bumpScale } : {}), ...o });
 }
 
@@ -276,6 +299,10 @@ export function stoneLantern(kit, x, z, { size = 1, stone = '#8a867c', lit = '#f
 /** A paper lantern (chochin) hung at (x, y, z): red, black-banded, lit within. Returns where its light is. */
 export function paperLantern(kit, x, y, z, { color = '#ff5a3a', size = 1 } = {}) {
   kit.sphere([x, y, z], 0.24 * size, color, { finish: 'glow', scale: [1, 1.35, 1] });
+  for (const t of [-.23,-.16,.16,.23]) {
+    const r = (.246 * Math.sqrt(1-(t/.334)**2))*size;
+    kit.cyl([x,y+t*size,z],r,.014*size,'#98371d',{segments:12,open:true});
+  }
   kit.cyl([x, y + 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
   kit.cyl([x, y - 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
   return { x, y, z };
@@ -302,7 +329,15 @@ export function floats(kit, x0, x1, y, z, { count = 7, color = '#e8701a' } = {})
 export function crates(kit, x, z, { yaw = 0, count = 3, color = '#3a6aa8' } = {}) {
   for (let i = 0; i < count; i++) {
     const level = Math.floor(i / 2), side = i % 2;
-    kit.box([x + (side - 0.5) * 0.62 * Math.cos(yaw), 0.16 + level * 0.32, z - (side - 0.5) * 0.62 * Math.sin(yaw)], [0.6, 0.3, 0.42], i % 3 === 2 ? '#c8a020' : color, { rot: [0, yaw + (i % 2) * 0.08, 0] });
+    const X=x+(side-.5)*.62*Math.cos(yaw), Z=z-(side-.5)*.62*Math.sin(yaw);
+    const y=.16+level*.32, a=yaw+side*.08, rot=[0,a,0], paint=i%3===2?'#cd9d2b':color;
+    kit.box([X,y,Z],[.57,.30,.4],paint,{rot});
+    kit.box([X,y+.12,Z],[.602,.045,.43],'#efd29c',{rot});
+    kit.box([X,y+.154,Z],[.5,.01,.33],'#293841',{rot});
+    for(const dir of [-1,1]){
+      kit.box([X+dir*.202*Math.sin(a),y+.045,Z+dir*.202*Math.cos(a)],[.17,.045,.01],'#232024',{rot});
+      kit.box([X+dir*.18*Math.cos(a),y-.01,Z-dir*.18*Math.sin(a)],[.026,.26,.414],'#b6c0ab',{rot});
+    }
   }
 }
 

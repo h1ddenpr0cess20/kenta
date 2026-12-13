@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clear, move, cameraRange } from '../src/island.js';
-import { activities, bonus, journey, memories, resolveBout } from '../src/journey.js';
+import { directions } from '../src/chart.js';
+import { clear, move, cameraRange, sites } from '../src/island.js';
+import { activities, advanceCrossing, bonus, crossing, endings, journey, memories, resolveBout } from '../src/journey.js';
 import { checkSave } from '../src/save.js';
 import { PEOPLE, KENTA, hasPerson } from '../src/cast.js';
 import { PLACES } from '../src/places.js';
@@ -75,5 +76,74 @@ test('wardrobe rules prevent broken combinations from returning', () => {
     assert.ok(!has('giPants') && !has('boots'), c.id);
     if (has('belt')) assert.ok(has('giTop') && has('trousers') && c.look.wool && c.look.gi, c.id);
     if (has('hoodie')) assert.ok(!has('tshirt'), c.id);
+  }
+});
+
+test('each tracked route is walkable, including simultaneous errands, trials and postgame', () => {
+  const targets = new Map();
+  for (let age = 0; age <= 8; age++)
+    for (let step = 0; step <= crossing.length; step++)
+      for (let mail = 0; mail <= 6; mail++) {
+        const tasks = activities({ age, crossing: step, mail });
+        for (const t of tasks) {
+          assert.ok(clear(t.x, t.z), t.label + ' ' + t.x + ',' + t.z);
+          assert.equal(tasks.filter((o) => o.x === t.x && o.z === t.z).length, 1);
+          targets.set([t.x, t.z].join(), t);
+        }
+      }
+  for (const t of targets.values()) {
+    const guide = directions(t);
+    for (const [x, z] of Object.values(sites)) {
+      const route = guide({ x, z });
+      assert.deepEqual(route[0], [x, z]);
+      assert.deepEqual(route.at(-1), [t.x, t.z]);
+      for (let i = 1; i < route.length; i++) {
+        const [a, b] = route[i - 1],
+          [c, d] = route[i];
+        assert.equal(Math.abs(a - c) + Math.abs(b - d), 1);
+        assert.ok(clear((a + c) / 2, (b + d) / 2), t.label + ' ' + [a, b, c, d]);
+      }
+    }
+  }
+});
+test('the canal and sea stop movement except on bridges and the breakwater', () => {
+  for (const x of [-54, 0, 54, 27]) {
+    const p = { x, z: -36 };
+    move(p, 0, -16);
+    assert.equal(p.z < -48, x !== 27);
+  }
+  const p = { x: -74, z: 29 };
+  move(p, 0, 80);
+  assert.ok(p.z >= 65 && p.z < 69);
+  move(p, 55, 0);
+  assert.ok(p.x <= -71);
+});
+test('the night boats can be completed after the main story, once, with either ending', () => {
+  for (const ending of Object.keys(endings)) {
+    let s = journey({ age: 8, training: 2, mail: 6, rivals: 3, track: 'crossing' });
+    const initial = bonus(s);
+    for (const [i, step] of crossing.entries()) {
+      assert.equal(s.crossing, i);
+      assert.equal(activities(s).find((t) => t.kind === 'crossing').label, step.title);
+      if (step.person) {
+        assert.ok(hasPerson(step.person) && !PEOPLE.find((p) => p.id === step.person).talks);
+        assert.ok(PLACES.some((p) => p.id === step.place));
+        resolveBout(s, 'crossing', false);
+        assert.equal(s.crossing, i);
+        resolveBout(s, 'crossing', true);
+      } else {
+        if (i === crossing.length - 1) {
+          advanceCrossing(s, 'invalid');
+          assert.equal(s.crossing, i);
+        }
+        advanceCrossing(s, ending);
+      }
+      assert.deepEqual(checkSave({ journey: s }).journey, s);
+    }
+    assert.equal(s.ending, ending);
+    assert.ok(!activities(s).some((t) => t.kind === 'crossing'));
+    advanceCrossing(s, ending);
+    assert.equal(Math.round((bonus(s) - initial) * 100), 5);
+    assert.equal(s.crossing, crossing.length);
   }
 });

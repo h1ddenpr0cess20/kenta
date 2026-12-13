@@ -1,9 +1,9 @@
 import { KENTA, personById } from './cast.js';
-import { move, houses, cameraRange } from './island.js';
-import { memories, letters, activities, resolveBout, bonus } from './journey.js';
+import { move, sites, cameraRange } from './island.js';
+import { chart, directions, colors } from './chart.js';
+import { advanceCrossing, crossing, endings, memories, letters, activities, resolveBout, bonus } from './journey.js';
 import './explore.css';
 
-const colors = { story: '#ffbb58', rival: '#ee827b', mail: '#9bdbf7', train: '#87e3bc' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (a, b, x) => Math.min(b, Math.max(a, x));
 
@@ -13,7 +13,13 @@ const walkerAt = (index) => (index < 4 ? 'sakuma' : 'okabe');
 /** Everyone the town has out at the journey's `state`: Kenta as he is, the people at the markers, the dockhand. */
 export function townPeople(state) {
   const index = Math.min(state.age, memories.length - 1);
-  const people = [KENTA[index], ...activities(state).filter((t) => t.person).map((t) => personById(t.person)), personById(walkerAt(index))];
+  const people = [
+    KENTA[index],
+    ...activities(state)
+      .filter((t) => t.person)
+      .map((t) => personById(t.person)),
+    personById(walkerAt(index)),
+  ];
   return [...new Set(people)];
 }
 
@@ -23,15 +29,17 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
   const def = KENTA[index],
     chapter = memories[index];
   const tasks = activities(state);
+  const side = crossing[state.crossing];
+  let target = tasks.find((t) => t.kind === state.track) ?? tasks[0];
+  let route = directions(target);
   const hud = document.createElement('section');
   hud.id = 'island';
   document.body.append(hud);
   hud.innerHTML = `
     <header><small>HAMASAKI　 /　${def.year}　 ·　 AGE ${def.age}</small>
-    <h2>${tasks.find((t) => t.kind === 'story')?.label ?? 'The open hand'}</h2>
-    <div id="destination"></div></header>
-    <aside><canvas width="360" height="270"></canvas>
-    <div>◆ Story　<span>● Drill</span>　<b>● Match</b>　<i>● Post</i></div></aside>
+    <h2></h2><span id="direction">↑</span><span id="destination"></span></header>
+    <aside><canvas width="408" height="368"></canvas>
+    <div>◆ Story　<span>◆ Night boats</span></div></aside>
     <footer><button id="interact"></button><div id="guide"></div></footer>
     <button id="journal">Journal</button>
     <div id="rhythm" hidden>Strike inside the gold band <div><em></em></div><strong></strong></div>`;
@@ -43,7 +51,7 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       : 'WASD   Move     /     Shift   Run     /     Q E   Look     /     Tab   Journal';
   get('#journal').onclick = () => input.press('moves');
   get('#interact').onclick = () => input.press('start');
-  const ctx = get('canvas').getContext('2d');
+  const map = chart(get('canvas'), tasks);
   const cast = [];
   function spawn(person, x, z, yaw) {
     const f = roster.fighter(person, 'fists');
@@ -71,23 +79,106 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     elapsed = 0;
 
   const view = stage.view;
-  const target = tasks[0];
+
   const bearing = Math.atan2(state.x - target.x, state.z - target.z);
-  const yaw = dist(state, target) > 3 ? bearing : 0;
-  Object.assign(view.aim, { yaw, pitch: 0.19, zoom: 0.53 });
+  const unveiling = state.ending && state.x === 0 && (state.z === -34 || state.z === 21);
+  const yaw = unveiling
+    ? state.ending === 'quay'
+      ? Math.PI
+      : 0
+    : dist(state, target) > 3
+      ? bearing + (innerWidth > innerHeight ? 0.18 : 0.07)
+      : 0;
+  Object.assign(view.aim, { yaw, pitch: 0.135, zoom: 0.53 });
   hero.yaw = yaw + Math.PI;
   view.step(0, true);
+  function travel() {
+    const stops = ['quay', ...crossing.slice(0, state.crossing).map((step) => step.site)];
+    menu(
+      'Return trips',
+      'Follow the night boats to open new stops.',
+      [
+        { label: 'Back to journal', pick: journal },
+        ...stops.map((site) => {
+          const [x, z, name] = sites[site];
+          return {
+            label: name,
+            pick: () => {
+              state.x = x;
+              state.z = z + 1.5;
+              if (site === 'shrine') state.z = z - 1.5;
+              game.persist();
+              game.explore();
+            },
+          };
+        }),
+      ],
+      true,
+    );
+  }
   function journal() {
-    const notes = tasks
-      .map((t) => `<span style="color:${colors[t.kind]}">◆</span> ${t.label} · ${t.name} · ${Math.round(dist(state, t))} m`)
-      .join('<br>');
-    menu('Field journal', `${notes}<br>Training ${state.training}/3　·　Power +${Math.round(bonus(state) * 100)}%`, [
-      { label: 'Resume', pick: () => game.open(null) },
-      { label: 'Save and exit', pick: () => game.mainMenu() },
-    ]);
+    const progress = `Memories ${state.age}/8　 ·　 Night boats ${state.crossing}/${crossing.length}<br>
+      Training ${state.training}/3　 ·　 Power +${Math.round(bonus(state) * 100)}%<small>Select an activity to mark its route.</small>`;
+    const atlas = document.createElement('canvas');
+    atlas.width = 816;
+    atlas.height = 736;
+    atlas.className = 'atlas';
+    chart(atlas, tasks, true)(state, view.yaw, target, route(state));
+    menu(
+      'Field journal',
+      progress,
+      [
+        { label: 'Resume', pick: () => game.open(null) },
+        ...tasks.map((t) => ({
+          label: `<span style="color:${colors[t.kind]}">◆</span> ${t.label}`,
+          value: () => t.name + (t === target ? '　✓' : ''),
+          pick: () => {
+            state.track = t.kind;
+            target = t;
+            route = directions(t);
+            game.persist();
+            game.open(null);
+          },
+        })),
+        { label: 'Return trips', value: () => 'Travel to visited stops', pick: travel },
+        { label: 'Save and exit', pick: () => game.mainMenu() },
+      ],
+      true,
+      atlas,
+    );
+  }
+  function readStop() {
+    const finish = (ending) => {
+      advanceCrossing(state, ending);
+      state.track = ending ? 'story' : 'crossing';
+      game.persist();
+      if (!ending) {
+        game.explore();
+        return;
+      }
+      menu('The night boats', endings[ending] + '<br><small>Power +5% for life</small>', [
+        {
+          label: 'See the lights',
+          pick: () => {
+            state.x = 0;
+            state.z = ending === 'bridge' ? -34 : 21;
+            game.explore();
+          },
+        },
+      ]);
+    };
+    const actions =
+      state.crossing === crossing.length - 1
+        ? [
+            { label: 'Along the quay', pick: () => finish('quay') },
+            { label: 'On the bridge', pick: () => finish('bridge') },
+          ]
+        : [{ label: 'Follow the clue', pick: () => finish() }];
+    menu(side.title, side.text, [...actions, { label: 'Leave for later', pick: () => game.open(null) }]);
   }
   function interact(task) {
     const { kind, person } = task;
+    if (kind === 'crossing' && !person) return readStop();
     if (kind === 'train') {
       hero.yaw = Math.atan2(task.x - state.x, task.z - state.z);
       drill = { time: 0, hits: 0, tries: 0 };
@@ -97,6 +188,7 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     if (kind === 'mail') {
       const line = letters[Math.floor(state.mail / 2)][2 + (state.mail % 2)];
       state.mail++;
+      state.track = state.mail < letters.length * 2 ? 'mail' : 'story';
       game.persist();
       stop();
       menu(state.mail % 2 ? 'In your care' : 'Delivered', line + (state.mail % 2 ? '' : '<br>Power +2%'), [
@@ -105,13 +197,21 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       return;
     }
     const foe = personById(person);
-    const main = kind === 'story';
+    const main = kind === 'story',
+      trial = kind === 'crossing';
+    const repeat = state.rivals & (1 << index);
     menu(
-      main ? chapter.title : foe.name,
-      main ? chapter.before : 'One round on the boards. Your first win at each age adds 1% power for life.',
+      main ? chapter.title : trial ? side.title : foe.name,
+      main
+        ? chapter.before
+        : trial
+          ? side.text + '<br><small>' + side.hint + '</small>'
+          : repeat
+            ? 'You’ve earned this stage’s bonus. Another round for practice?'
+            : 'One round on the boards. Your first win at each age adds 1% power for life.',
       [
         {
-          label: main ? 'Face ' + foe.name : 'Spar',
+          label: main || trial ? 'Face ' + foe.name : 'Spar',
           pick: () => {
             if (!game.save.met.includes(person)) game.save.met.push(person);
             stop();
@@ -119,22 +219,28 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
               mode: 'journey',
               you: def,
               foe,
-              place: main ? chapter.place : 'dojo',
+              place: main ? chapter.place : trial ? side.place : 'dojo',
               rounds: 1,
-              time: 90,
+              time: trial ? 35 : 90,
+              objective: trial ? side.objective : null,
               finish: false,
               intro: 'rei',
-              hint: index === 0 ? 'tutorial' : null,
+              hint: trial ? side.hint : index === 0 ? 'tutorial' : null,
               power: 1 + bonus(state),
               done(won) {
                 resolveBout(state, kind, won);
+                state.track = main && won && state.age === memories.length && !state.ending ? 'crossing' : kind;
                 game.persist();
                 const ending = state.age === memories.length;
                 const text = !won
                   ? 'The invitation stands. Come back after training or try again.'
                   : main
                     ? chapter.after
-                    : 'Your partner bows. The yard is yours to practice in.';
+                    : trial
+                      ? side.after
+                      : !repeat
+                        ? 'Your partner bows. Power +1% for life.'
+                        : 'Your partner bows. The yard is yours to practice in.';
                 menu(won ? (main && ending ? 'The open hand' : 'Victory') : 'Defeat', text, [
                   {
                     label: main && won && !ending ? 'Continue · ' + KENTA[state.age].year : 'Back to town',
@@ -180,38 +286,11 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       );
     }
   }
-  function map() {
-    ctx.setTransform(4, 0, 0, 4, 180, 133);
-    ctx.fillStyle = '#14212b';
-    ctx.fillRect(-45, -34, 90, 68);
-    ctx.fillStyle = '#304956';
-    ctx.fillRect(-45, 30, 90, 5);
-    ctx.fillStyle = '#3a4244';
-    for (const [x, z] of houses) ctx.fillRect(x - 4, z - 4, 8, 8);
-    ctx.fillStyle = '#666656';
-    ctx.fillRect(-43, 3, 86, 0.6);
-    ctx.fillRect(-0.3, -28, 0.6, 58);
-    for (const t of tasks) {
-      ctx.fillStyle = colors[t.kind];
-      ctx.beginPath();
-      ctx.arc(t.x, t.z, 1.7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.translate(state.x, state.z);
-    ctx.rotate(-view.yaw);
-    ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.moveTo(0, -3);
-    ctx.lineTo(2, 2);
-    ctx.lineTo(0, 1);
-    ctx.lineTo(-2, 2);
-    ctx.fill();
-  }
   function update(dt) {
     const press = input.has('start') || input.has('light');
     if (input.has('home')) {
       view.aim.yaw = hero.yaw - Math.PI;
-      view.aim.pitch = 0.19;
+      view.aim.pitch = 0.135;
       range = 5.3;
     }
     if (input.has('pause') || input.has('moves') || input.has('back')) {
@@ -269,25 +348,29 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     let near;
     for (const t of tasks) {
       const d = dist(t, state);
-      if (t.person && !t.actor && d < 14) {
+      if (t.person && !t.actor && d < 20) {
         t.actor = spawn(personById(t.person), t.x, t.z, 0);
         t.actor.pose(0);
       }
       if (t.actor) t.actor.yaw = Math.atan2(state.x - t.x, state.z - t.z);
       const pt = project(t.x, t.person ? 2.15 : 1.45, t.z);
-      t.pin.hidden = pt.behind || d > 24 || !!drill || d < 2.6;
+      t.pin.hidden = pt.behind || pt.y < 100 || pt.x < 68 || pt.x > innerWidth - 68 || d > 24 || !!drill || d < 2.6;
       t.pin.style.left = pt.x + 'px';
       t.pin.style.top = pt.y + 'px';
       t.pin.textContent = '◆ ' + t.label + ' · ' + Math.round(d) + ' m';
       if (d < 2.6 && (!near || d < dist(near, state))) near = t;
     }
 
-    get('#destination').textContent =
-      state.age === memories.length ? 'Explore freely' : target.name + '   ·   ' + Math.round(dist(target, state)) + ' m';
+    const path = route(state);
+    get('header').style.borderColor = colors[target.kind];
+    get('h2').textContent = target.label;
+    const [nx, nz] = path[Math.min(4, path.length - 1)] ?? [target.x, target.z];
+    get('#direction').style.transform = 'rotate(' + (view.yaw - Math.atan2(state.x - nx, state.z - nz)) + 'rad)';
+    get('#destination').textContent = target.name + '   ·   ' + Math.round(dist(target, state)) + ' m';
     const button = get('#interact');
     button.hidden = !near && !drill;
     button.textContent = (game.touch ? '' : game.label('start') + '   /   ') + (drill ? 'Strike' : (near?.label ?? ''));
-    map();
+    map(state, view.yaw, target, path);
     if (!first) {
       if (drill) practice(dt, press);
       else if (near && press) interact(near);
