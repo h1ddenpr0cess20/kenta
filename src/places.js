@@ -396,7 +396,7 @@ function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
   netPile(kit, -20, 6.8, { color: '#4a5a8a' });
   add(prop(GFX, 'bench', -12.5, -8.6, { yaw: 0 }).group);
   // The trees behind the town, and the hills (the ocean's sky has the rest).
-  for (const [x, z, s, kind] of [[-42, -8, 8, 'pine'], [-36, -36, 9, 'leafy'], [-16, -38, 10, 'leafy'], [4, -38, 9, 'leafy'], [20, -34, 8, 'pine'], [18, -8, 7, 'pine']]) stamps.tree(kind, x, z, { size: s, seed: 1, hi: false, yaw: x });
+  for (const [x, z, s, kind] of [[-42, -8, 8, 'pine'], [-36, -36, 9, 'fukugi'], [-16, -38, 10, 'banyan'], [4, -38, 9, 'fukugi'], [20, -34, 8, 'pine'], [18, -8, 7, 'pine']]) stamps.tree(kind, x, z, { size: s, seed: x, yaw: x });
 }
 
 // ———————————————————————————————————————————————— 2. the dojo
@@ -628,12 +628,15 @@ function forest({ GFX, kit, flat, stamps, add, lamp, live }) {
   clearing.receiveShadow = true;
   add(clearing);
   const r = rng(41);
-  // The trees all round, broad-leaved and close, except where the waterfall is.
+  // The trees all round, close, except where the waterfall is: the Yanbaru's itajii, and here and there further
+  // back a banyan.
   for (let i = 0; i < 54; i++) {
     const a = r() * Math.PI * 2, d = 10 + r() * 26;
     const toFall = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI)));
+    const size = 8 + r() * 7, yaw = r() * 6;
     if (toFall < 0.55 && d < 24) continue;
-    stamps.tree('leafy', Math.sin(a) * d, Math.cos(a) * d, { size: 8 + r() * 7, seed: i % 3, form: i % 2 ? 'oak' : 'elm', hi: d < 14.5, yaw: r() * 6 });
+    const kind = i % 6 === 0 && d > 18 ? 'banyan' : 'itajii';
+    stamps.tree(kind, Math.sin(a) * d, Math.cos(a) * d, { size: kind === 'banyan' ? Math.min(size, 10) : size, seed: i, yaw });
   }
   for (let i = 0; i < 16; i++) {
     const a = r() * Math.PI * 2, d = 8.5 + r() * 7;
@@ -703,7 +706,7 @@ function home({ GFX, kit, flat, stamps, add, lamp }) {
   shisa(kit, -12.5, 1.8, -1.3, { yaw: -Math.PI / 2, open: true });
   shisa(kit, -12.5, 1.8, 2.3, { yaw: -Math.PI / 2, open: false });
   // The trees: fukugi along the walls, pines over the sea, the cherry in bloom by the veranda.
-  for (let z = -16; z <= 8; z += 4) for (const x of [-15.5, 15.5]) stamps.tree('leafy', x, x < 0 ? z : z + 2, { size: 8 + Math.abs(z % 3), seed: (z / 4 + 4) % 2, form: 'elm', hi: Math.abs(z) < 5, yaw: z + x });
+  for (let z = -16; z <= 8; z += 4) for (const x of [-15.5, 15.5]) stamps.tree('fukugi', x, x < 0 ? z : z + 2, { size: 8 + Math.abs(z % 3), seed: z / 4 + (x > 0 ? 1 : 0), yaw: z + x });
   for (const [x, z, s] of [[-14, 10.4, 7], [14.5, 10.2, 8], [22, 6, 9], [-24, 7, 8]]) stamps.tree('pine', x, z, { size: s, seed: Math.round(x) });
   stamps.tree('cherry', -8.6, -6.2, { size: 6, seed: 5 });
   stamps.tree('cherry', 8.8, -9, { size: 5.4, seed: 9 });

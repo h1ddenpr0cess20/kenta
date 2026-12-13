@@ -8,17 +8,29 @@
  * The engine's buildings and trees are drawn at the size of a strategy map (a doorway the height of a
  * hand); a person here is a real 1.76 m, so they are stamped `BUILDING_SCALE` times larger. Everything a
  * place stamps is merged into one mesh per material, so a whole harbor draws in a few calls.
+ *
+ * Okinawa's trees are the engine's grove (the Ryukyu pine, fukugi, the cherry in bloom, the banyan, itajii), each
+ * grown whole, a few of each kind, and drawn as copies: a place's pines are a few pines turned and sized.
  */
 import { createBuildings } from 'madness-engine/buildings';
 import { Batch, Mesher } from 'madness-engine/mesher';
 import { createKit } from 'madness-engine/kit';
 import { FLOORS, tiled, stucco, ashlar, rubble, cliff, timber, clapboard, hedge, shoji, corrugated } from 'madness-engine/textures/painters';
-import { foliageTexture } from 'madness-engine/textures/foliage';
 import { woodTexture } from 'madness-engine/textures/wood';
-import { leafy, spruce } from 'madness-engine/flora/trees';
-import { oak, fruitTree, boulder } from 'madness-engine/flora';
+import { prepareTrees, treeGeometry, treeMaterials } from 'madness-engine/flora/grove';
+import { boulder } from 'madness-engine/flora';
 import { PROPS } from 'madness-engine/scenery/gear/decor';
 import { RIDES } from 'madness-engine/scenery/gear/rides';
+
+/** The grove's kinds, and how many different trees of each are grown (a tree's `seed` picks one). */
+const GROVE = new Set(['pine', 'fukugi', 'cherry', 'banyan', 'itajii']);
+const VARIETY = 3;
+
+/**
+ * The grove's textures, painted in workers from the moment the game loads: wait on it before the first place is
+ * built, and no tree's material stops the game to paint.
+ */
+export const treesReady = typeof document !== 'undefined' ? prepareTrees() : Promise.resolve();
 
 /** How much larger than the library draws them the buildings stand. */
 export const BUILDING_SCALE = 4.2;
@@ -42,7 +54,6 @@ export function worldMaterials(GFX) {
     const std = (name, t, o = {}) => new GFX.MeshStandardMaterial({
       name, vertexColors: true, roughness: 0.9, ...(t?.map ? { map: t.map, bumpMap: t.bump, bumpScale: o.bumpScale ?? 0.8 } : {}), ...o,
     });
-    const leafCard = (name, kind, color = '#ffffff') => new GFX.MeshStandardMaterial({ name, vertexColors: true, color: new GFX.Color(color), map: foliageTexture(GFX, kind, { size: 1024 }), alphaTest: 0.45, roughness: 0.78, side: GFX.DoubleSide });
     return {
       plaster: std('plaster', maps(GFX, 'stucco', stucco), { roughness: 0.95 }),
       stone: std('stone', maps(GFX, 'ashlar', ashlar)),
@@ -65,10 +76,6 @@ export function worldMaterials(GFX) {
       flame: new GFX.MeshBasicMaterial({ name: 'flame', vertexColors: true }),
       leafA: std('leafA', null, { roughness: 0.85 }), leafB: std('leafB', null, { roughness: 0.85 }), leafC: std('leafC', null, { roughness: 0.85 }),
       needle: std('needle', null, { roughness: 0.85 }),
-      leafCard: leafCard('leafCard', 'broad'),
-      needleCard: leafCard('needleCard', 'needle'),
-      // A cherry's: the broad leaf cards, tinted the pink of the blossom.
-      blossomCard: leafCard('blossomCard', 'broad', '#ffc8dc'),
     };
   });
 }
@@ -80,19 +87,14 @@ export function worldMaterials(GFX) {
 export function createStamps(GFX) {
   const batch = new Batch();
   const templates = new Map();
+  /** The grove's trees by kind and which of its kind: where each stands. */
+  const groves = new Map();
   const template = (key, draw) => {
     if (!templates.has(key)) { const m = new Mesher(); draw(m); templates.set(key, m.finish()); }
     return templates.get(key);
   };
+  // What the grove does not grow: the engine's boulders, drawn in its Mesher.
   const TREES = {
-    // The broad-leaved trees of the subtropical forest, and the cherry: the engine's leafy tree, in leaf cards.
-    leafy: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: o.form ?? 'elm' }),
-    cherry: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: 'maple', leaf: 'blossomCard' }),
-    // The conifers: the engine's spruce, a trunk to the top and whorls of drooping boughs set with needle cards.
-    spruce: (m, o) => spruce(m, { hi: o.hi ?? true, seed: o.seed }),
-    pine: (m, o) => spruce(m, { hi: o.hi ?? true, seed: o.seed }),
-    oak: (m, o) => oak(m, { hi: o.hi ?? false, seed: o.seed }),
-    fruit: (m, o) => fruitTree(m, { hi: true, seed: o.seed, season: o.season ?? 'summer' }),
     boulder: (m, o) => boulder(m, { hi: true, seed: o.seed }),
   };
   return {
@@ -103,11 +105,17 @@ export function createStamps(GFX) {
       batch.stamp(parts, x, y, z, yaw, scale, tint);
     },
     /**
-     * A tree or a boulder (`kind`, one of TREES), about `size` meters tall. Each kind, seed and form is drawn once
-     * and stamped wherever it stands, so a forest wants a few seeds turned and sized, not a seed a tree; and a
-     * leafy tree `hi` is some fifty thousand points, so only the near ones should be.
+     * A tree or a boulder, about `size` meters tall: one of the grove's (pine, fukugi, cherry, banyan, itajii;
+     * `seed` picks one of the few of its kind, which is turned and sized and drawn as a copy), or a boulder (each
+     * seed drawn once and stamped wherever it stands).
      */
     tree(kind, x, z, { yaw = 0, seed = 0, size = 6, tint = null, y = 0, ...o } = {}) {
+      if (GROVE.has(kind)) {
+        const key = `${kind}:${((seed % VARIETY) + VARIETY) % VARIETY}`;
+        if (!groves.has(key)) groves.set(key, []);
+        groves.get(key).push([x, y, z, yaw, size, tint]);
+        return;
+      }
       const t = template(`${kind}:${seed}:${o.form ?? ''}:${o.season ?? ''}:${o.hi ?? ''}`, (m) => TREES[kind](m, { seed, ...o }));
       batch.stamp(t, x, y, z, yaw, size, tint);
     },
@@ -128,6 +136,21 @@ export function createStamps(GFX) {
         mesh.receiveShadow = lit;
         mesh.name = `${name}:${mat}`;
         group.add(mesh);
+      }
+      for (const [key, standing] of groves) {
+        const [kind, which] = key.split(':');
+        const tree = cached(`grove:${key}`, () => treeGeometry(GFX, kind, Number(which) + 1));
+        // (Under node there is nothing to paint the textures on: plain bark and leaves.)
+        const m = painting ? treeMaterials(GFX, kind) : { bark: materials.bark, leaves: materials.plain };
+        for (const [part, geometry, material] of [['bark', tree.bark, m.bark], ['leaves', tree.leaves, m.leaves]]) {
+          const mesh = new GFX.InstancedMesh(geometry, material, standing.length);
+          for (const [x, y, z, yaw, size, tint] of standing) mesh.add(x, y, z, yaw, size / tree.height, tint);
+          mesh.update();
+          mesh.castShadow = shadows;
+          mesh.receiveShadow = true;
+          mesh.name = `${name}:${kind}:${part}`;
+          group.add(mesh);
+        }
       }
       return group;
     },

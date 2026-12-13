@@ -30,7 +30,7 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live }) {
     stamps.tree(i % 3 ? 'cherry' : 'pine', x, z, { size: 6 + (i % 3), seed: i % 2 });
   for (let i = -7; i <= 7; i++) {
     stamps.tree('pine', i * 6, -34 - Math.cos(i) * 2, { size: 9 + Math.sin(i * 13) * 3, seed: (i % 2) + 1 });
-    for (const side of [-1, 1]) stamps.tree('leafy', side * 46, i * 4, { size: 7 + Math.cos(i), form: 'elm', seed: 1 });
+    for (const side of [-1, 1]) stamps.tree('fukugi', side * 46, i * 4, { size: 7 + Math.cos(i), seed: i + side, yaw: i * 2.3 + side });
   }
   for (const [kind, x, z] of street) {
     if (kind !== 'stall') add(prop(GFX, kind, x, z).group);

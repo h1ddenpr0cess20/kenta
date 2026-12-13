@@ -15,6 +15,7 @@ import { padLabel } from 'madness-engine/gamepad';
 import { FIGHT_VIEW, createFightCamera } from './camera.js';
 import { explore, townPeople } from './explore.js';
 import { TOWN, placeById, buildPlace } from './places.js';
+import { treesReady } from './world.js';
 import { personById, kentaById } from './cast.js';
 import { createBrain } from './ai.js';
 import { createMatch, CPU_CUTS, SLOW } from './match.js';
@@ -846,6 +847,8 @@ game.applySettings();
   // Warm the title scene only when needed. Draw the dojo and its keeper once so their
   // shaders are compiled and their textures sent before the title wants them.
   const label = loading.querySelector('span');
+  label.textContent = 'Planting the trees…';
+  await treesReady;
   label.textContent = 'Sweeping the yard…';
   await frames(1);
   if (!params.has('town')) {
