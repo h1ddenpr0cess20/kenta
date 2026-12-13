@@ -1,0 +1,285 @@
+/**
+ * What the places are made of, all of it from the engine's library: its buildings (the Tokyo pack's
+ * machiya, izakaya, konbini, pagoda and neon towers, the coast's lighthouse and fishery), its trees and
+ * boulders, its painted floors and walls, its woods, its stalls, vending machines, drums and boats, its
+ * sea and sky, and its kit of plain shapes for what the library doesn't have (a torii, a stone lantern,
+ * a makiwara post, a dojo's shrine shelf).
+ *
+ * The engine's buildings and trees are drawn at the size of a strategy map (a doorway the height of a
+ * hand); a person here is a real 1.76 m, so they are stamped `BUILDING_SCALE` times larger. Everything a
+ * place stamps is merged into one mesh per material, so a whole harbor draws in a few calls.
+ */
+import { createBuildings } from 'madness-engine/buildings';
+import { Batch, Mesher } from 'madness-engine/mesher';
+import { createKit } from 'madness-engine/kit';
+import { FLOORS, tiled, stucco, ashlar, rubble, cliff, timber, clapboard, hedge, shoji, corrugated } from 'madness-engine/textures/painters';
+import { foliageTexture } from 'madness-engine/textures/foliage';
+import { woodTexture } from 'madness-engine/textures/wood';
+import { leafy, spruce } from 'madness-engine/flora/trees';
+import { oak, pine, fruitTree, boulder } from 'madness-engine/flora';
+import { PROPS } from 'madness-engine/scenery/gear/decor';
+import { RIDES } from 'madness-engine/scenery/gear/rides';
+
+/** How much larger than the library draws them the buildings stand. */
+export const BUILDING_SCALE = 4.2;
+
+const library = createBuildings();
+const once = new Map();
+const cached = (key, make) => { if (!once.has(key)) once.set(key, make()); return once.get(key); };
+/** A painter's maps, made once and tiled `rx` by `ry` (nulls under node, where there is nothing to paint on). */
+const painting = typeof document !== 'undefined';
+const maps = (GFX, name, painter, rx = 1, ry = rx) => {
+  const t = painting ? cached(`paint:${name}`, () => painter(GFX)) : null;
+  return t ? { map: tiled(GFX, t.map, rx, ry), bump: tiled(GFX, t.bump, rx, ry) } : { map: null, bump: null };
+};
+
+/**
+ * The materials, by the names the engine's buildings and trees use (and a few of our own). Their
+ * vertex colors carry each part's own color; the painted maps give it its grain.
+ */
+export function worldMaterials(GFX) {
+  return cached('materials', () => {
+    const std = (name, t, o = {}) => new GFX.MeshStandardMaterial({
+      name, vertexColors: true, roughness: 0.9, ...(t?.map ? { map: t.map, bumpMap: t.bump, bumpScale: o.bumpScale ?? 0.8 } : {}), ...o,
+    });
+    const leafCard = (name, kind, color = '#ffffff') => new GFX.MeshStandardMaterial({ name, vertexColors: true, color: new GFX.Color(color), map: foliageTexture(GFX, kind, { size: 1024 }), alphaTest: 0.45, roughness: 0.78, side: GFX.DoubleSide });
+    return {
+      plaster: std('plaster', maps(GFX, 'stucco', stucco), { roughness: 0.95 }),
+      stone: std('stone', maps(GFX, 'ashlar', ashlar)),
+      rubble: std('rubble', maps(GFX, 'rubble', rubble), { roughness: 0.95 }),
+      rock: std('rock', maps(GFX, 'cliff', cliff), { roughness: 1 }),
+      timber: std('timber', maps(GFX, 'timber', timber), { roughness: 0.85 }),
+      wood: std('wood', maps(GFX, 'planks', FLOORS.planks), { roughness: 0.82 }),
+      siding: std('siding', maps(GFX, 'clapboard', clapboard), { roughness: 0.85 }),
+      hedge: std('hedge', maps(GFX, 'hedge', hedge), { roughness: 0.95 }),
+      tile: std('tile', null, { roughness: 0.6 }),
+      slate: std('slate', null, { roughness: 0.55 }),
+      thatch: std('thatch', null, { roughness: 1 }),
+      bark: std('bark', null, { roughness: 1 }),
+      metal: std('metal', null, { roughness: 0.45, metalness: 0.7 }),
+      cloth: std('cloth', null, { roughness: 1, side: GFX.DoubleSide }),
+      plain: std('plain', null),
+      trim: std('trim', null, { roughness: 0.85 }),
+      glass: std('glass', null, { roughness: 0.12, metalness: 0.3 }),
+      glow: new GFX.MeshBasicMaterial({ name: 'glow', vertexColors: true }),
+      flame: new GFX.MeshBasicMaterial({ name: 'flame', vertexColors: true }),
+      leafA: std('leafA', null, { roughness: 0.85 }), leafB: std('leafB', null, { roughness: 0.85 }), leafC: std('leafC', null, { roughness: 0.85 }),
+      needle: std('needle', null, { roughness: 0.85 }),
+      leafCard: leafCard('leafCard', 'broad'),
+      needleCard: leafCard('needleCard', 'needle'),
+      // A cherry's: the broad leaf cards, tinted the pink of the blossom.
+      blossomCard: leafCard('blossomCard', 'broad', '#ffc8dc'),
+    };
+  });
+}
+
+/**
+ * A batch of things stamped into a place, drawn as one mesh per material. Add buildings, trees and
+ * rocks to it (each at x, z, turned by yaw, scaled), then `build()` it into a group.
+ */
+export function createStamps(GFX) {
+  const batch = new Batch();
+  const templates = new Map();
+  const template = (key, draw) => {
+    if (!templates.has(key)) { const m = new Mesher(); draw(m); templates.set(key, m.finish()); }
+    return templates.get(key);
+  };
+  const TREES = {
+    // The broad-leaved trees of the subtropical forest, and the cherry: the engine's leafy tree, in leaf cards.
+    leafy: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: o.form ?? 'elm' }),
+    cherry: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: 'maple', leaf: 'blossomCard' }),
+    spruce: (m, o) => spruce(m, { hi: true, seed: o.seed }),
+    oak: (m, o) => oak(m, { hi: o.hi ?? false, seed: o.seed }),
+    pine: (m, o) => pine(m, { hi: o.hi ?? true, seed: o.seed }),
+    fruit: (m, o) => fruitTree(m, { hi: true, seed: o.seed, season: o.season ?? 'summer' }),
+    boulder: (m, o) => boulder(m, { hi: true, seed: o.seed }),
+  };
+  return {
+    /** One of the library's buildings (`type`, `variant`), its front toward +z turned by `yaw`, standing at (x, y, z). */
+    building(type, x, z, { yaw = 0, variant = 0, scale = BUILDING_SCALE, tint = null, y = 0, skip = [] } = {}) {
+      const parts = { ...library.modelFor(type, { variant }).parts };
+      for (const s of skip) delete parts[s];
+      batch.stamp(parts, x, y, z, yaw, scale, tint);
+    },
+    /**
+     * A tree or a boulder (`kind`, one of TREES), about `size` meters tall. Each kind, seed and form is drawn once
+     * and stamped wherever it stands, so a forest wants a few seeds turned and sized, not a seed a tree; and a
+     * leafy tree `hi` is some fifty thousand points, so only the near ones should be.
+     */
+    tree(kind, x, z, { yaw = 0, seed = 0, size = 6, tint = null, y = 0, ...o } = {}) {
+      const t = template(`${kind}:${seed}:${o.form ?? ''}:${o.season ?? ''}:${o.hi ?? ''}`, (m) => TREES[kind](m, { seed, ...o }));
+      batch.stamp(t, x, y, z, yaw, size, tint);
+    },
+    /** Anything drawn with the engine's Mesher (`draw(m)`), stamped as it is. */
+    mesh(key, draw, x = 0, z = 0, { yaw = 0, scale = 1, tint = null, y = 0 } = {}) {
+      batch.stamp(template(key, draw), x, y, z, yaw, scale, tint);
+    },
+    build({ name = 'stamps', shadows = true } = {}) {
+      const materials = worldMaterials(GFX);
+      const group = new GFX.Group();
+      group.name = name;
+      for (const [mat, acc] of batch.accs) {
+        const geometry = acc.geometry(GFX);
+        if (!geometry) continue;
+        const mesh = new GFX.Mesh(geometry, materials[mat] ?? materials.plain);
+        const lit = !['glow', 'flame'].includes(mat);
+        mesh.castShadow = shadows && lit && mat !== 'glass';
+        mesh.receiveShadow = lit;
+        mesh.name = `${name}:${mat}`;
+        group.add(mesh);
+      }
+      return group;
+    },
+  };
+}
+
+/** One of the engine's scene props (`PROPS`: a vending machine, a yatai, a taiko drum, a bench), placed. */
+export function prop(GFX, kind, x, z, { yaw = 0, w = 1, d = 1, rise = 1, seed = 1, scale = 1, y = 0, venue = { look: { country: 'Japan' } } } = {}) {
+  const p = PROPS[kind](GFX, { w, d, rise, seed, venue });
+  p.group.position.set(x, y, z);
+  p.group.rotation.y = yaw;
+  p.group.scale.setScalar(scale);
+  p.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return p;
+}
+
+/** One of the engine's boats (`RIDES`: a skiff, a ferry), afloat at (x, y, z). Its `live(time)` bobs it. */
+export function boat(GFX, kind, x, z, { yaw = 0, w = 2, d = 5, y = 0, scale = 1 } = {}) {
+  const b = RIDES[kind](GFX, { w, d });
+  const holder = new GFX.Group();
+  holder.add(b.group);
+  holder.position.set(x, y, z);
+  holder.rotation.y = yaw;
+  holder.scale.setScalar(scale);
+  b.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return { group: holder, live: b.live ?? (() => {}) };
+}
+
+// ———————————————————————————————————————————————— surfaces
+
+/** A material from a painted floor (`FLOORS`: tatami, planks, asphalt, cobble, grass, dirt…), `repeat` times over. */
+export function floorMaterial(GFX, name, { repeat = 8, color = '#ffffff', roughness = 0.85, bumpScale = 0.6, ...o } = {}) {
+  const t = maps(GFX, name, FLOORS[name] ?? FLOORS.concrete, repeat);
+  return new GFX.MeshStandardMaterial({ name: `floor ${name}`, color: new GFX.Color(color), roughness, ...(t.map ? { map: t.map, bumpMap: t.bump, bumpScale } : {}), ...o });
+}
+
+/** A material from a painted wall (shoji, timber, corrugated, stucco, cliff…). */
+export function wallMaterial(GFX, name, { repeat = [4, 1], color = '#ffffff', roughness = 0.85, side = GFX.FrontSide, ...o } = {}) {
+  const painter = { shoji, timber, corrugated, stucco, cliff, clapboard, rubble, ashlar }[name] ?? stucco;
+  const t = maps(GFX, `wall ${name}`, painter, repeat[0], repeat[1]);
+  return new GFX.MeshStandardMaterial({ name: `wall ${name}`, color: new GFX.Color(color), roughness, side, ...(t.map ? { map: t.map, bumpMap: t.bump, bumpScale: 0.5 } : {}), ...o });
+}
+
+/** A material of the engine's wood (walnut, oak, pine, cherry, teak…), sanded, raw or lacquered. */
+export function woodMaterial(GFX, species = 'oak', finish = 'lacquered', { repeat = 6, color = '#ffffff' } = {}) {
+  const t = painting ? cached(`wood:${species}:${finish}`, () => woodTexture(GFX, species, finish)) : null;
+  const map = t?.map ? tiled(GFX, t.map, repeat, repeat) : null, bump = t?.bump ? tiled(GFX, t.bump, repeat, repeat) : null;
+  const lacquer = finish === 'lacquered';
+  return new GFX.MeshPhysicalMaterial({ name: `${finish} ${species}`, color: new GFX.Color(color), roughness: lacquer ? 0.34 : 0.6, clearcoat: lacquer ? 0.7 : 0, clearcoatRoughness: 0.12, ...(map ? { map, bumpMap: bump, bumpScale: 0.02 } : {}) });
+}
+
+/** A flat rectangle of `material`, w by d, lying on the ground at height y (or standing, `upright`, facing +z). */
+export function plane(GFX, material, w, d, { x = 0, y = 0, z = 0, yaw = 0, upright = false, receive = true } = {}) {
+  const mesh = new GFX.Mesh(new GFX.PlaneGeometry(w, d), material);
+  if (!upright) mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.y = yaw;
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = receive;
+  return mesh;
+}
+
+/**
+ * A room's walls, seen from inside only: each faces in, so a camera that backs out through one sees
+ * straight through it. `w` by `d`, `h` tall, centered on the origin; `materials` for the walls
+ * [back (−z), right (+x), front (+z), left (−x)], and `ceiling`.
+ */
+export function room(GFX, { w, d, h, materials, ceiling = null }) {
+  const group = new GFX.Group();
+  group.name = 'room';
+  const walls = [
+    { at: [0, h / 2, -d / 2], yaw: 0, len: w },
+    { at: [w / 2, h / 2, 0], yaw: -Math.PI / 2, len: d },
+    { at: [0, h / 2, d / 2], yaw: Math.PI, len: w },
+    { at: [-w / 2, h / 2, 0], yaw: Math.PI / 2, len: d },
+  ];
+  walls.forEach((wl, i) => {
+    const mesh = new GFX.Mesh(new GFX.PlaneGeometry(wl.len, h), materials[i]);
+    mesh.position.set(...wl.at);
+    mesh.rotation.y = wl.yaw;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
+  if (ceiling) {
+    const top = new GFX.Mesh(new GFX.PlaneGeometry(w, d), ceiling);
+    top.rotation.x = Math.PI / 2;
+    top.position.y = h;
+    group.add(top);
+  }
+  return group;
+}
+
+// ———————————————————————————————————————————————— what the library hasn't got, from the kit
+
+/** A torii: two posts, the two lintels across them (the top one swept up at the ends), vermilion and black. */
+export function torii(kit, x, z, { yaw = 0, size = 1, color = '#c8321e' } = {}) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (lx, y, lz = 0) => [x + (lx * c + lz * s) * size, y * size, z + (-lx * s + lz * c) * size];
+  for (const lx of [-1.6, 1.6]) {
+    kit.cyl(at(lx, 1.9), 0.16 * size, 3.8 * size, color, { segments: 14 });
+    kit.cyl(at(lx, 0.15), 0.21 * size, 0.3 * size, '#141210', { segments: 14 });
+  }
+  kit.box(at(0, 3.05), [3.9 * size, 0.24 * size, 0.24 * size], color, { rot: [0, yaw, 0] });
+  kit.box(at(0, 3.95), [4.9 * size, 0.3 * size, 0.36 * size], color, { rot: [0, yaw, 0] });
+  kit.box(at(0, 4.15), [5.3 * size, 0.14 * size, 0.42 * size], '#141210', { rot: [0, yaw, 0] });
+  for (const lx of [-2.55, 2.55]) kit.box(at(lx, 4.2), [0.5 * size, 0.12 * size, 0.42 * size], '#141210', { rot: [0, yaw, lx > 0 ? 0.25 : -0.25] });
+  kit.box(at(0, 3.5), [0.32 * size, 0.7 * size, 0.18 * size], color, { rot: [0, yaw, 0] });
+}
+
+/** A stone lantern (toro): a base, a post, the firebox (lit, `lit`), a roof and its jewel. Returns where its light is. */
+export function stoneLantern(kit, x, z, { size = 1, stone = '#8a867c', lit = '#ffb060' } = {}) {
+  const S = size;
+  kit.box([x, 0.12 * S, z], [0.62 * S, 0.24 * S, 0.62 * S], stone);
+  kit.cyl([x, 0.62 * S, z], [0.11 * S, 0.14 * S], 0.76 * S, stone, { segments: 10 });
+  kit.box([x, 1.06 * S, z], [0.5 * S, 0.12 * S, 0.5 * S], stone);
+  kit.box([x, 1.3 * S, z], [0.42 * S, 0.36 * S, 0.42 * S], stone);
+  if (lit) kit.box([x, 1.3 * S, z], [0.44 * S, 0.16 * S, 0.18 * S], lit, { finish: 'glow' });
+  kit.cone([x, 1.66 * S, z], 0.52 * S, 0.32 * S, stone, { segments: 6 });
+  kit.sphere([x, 1.88 * S, z], 0.08 * S, stone, { segments: 10 });
+  return { x, y: 1.3 * S, z };
+}
+
+/** A paper lantern (chochin) hung at (x, y, z): red, black-banded, lit within. Returns where its light is. */
+export function paperLantern(kit, x, y, z, { color = '#ff5a3a', size = 1 } = {}) {
+  kit.sphere([x, y, z], 0.24 * size, color, { finish: 'glow', scale: [1, 1.35, 1] });
+  kit.cyl([x, y + 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
+  kit.cyl([x, y - 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
+  return { x, y, z };
+}
+
+/** A makiwara: the striking post, a straw pad bound on at chest height. */
+export function makiwara(kit, x, z, { yaw = 0 } = {}) {
+  kit.box([x, 0.65, z], [0.1, 1.3, 0.07], '#8a6840', { rot: [0, yaw, 0] });
+  kit.box([x + Math.sin(yaw) * 0.05, 1.12, z + Math.cos(yaw) * 0.05], [0.12, 0.22, 0.05], '#c8b070', { rot: [0, yaw, 0] });
+  for (const dy of [1.04, 1.2]) kit.box([x + Math.sin(yaw) * 0.075, dy, z + Math.cos(yaw) * 0.075], [0.13, 0.02, 0.01], '#4a3a24', { rot: [0, yaw, 0] });
+}
+
+/** The fishing floats Kenta's father painted: glass balls in orange, netted, hung in a row from (x0..x1, y, z). */
+export function floats(kit, x0, x1, y, z, { count = 7, color = '#e8701a' } = {}) {
+  kit.beam([x0, y + 0.18, z], [x1, y + 0.18, z], 0.012, '#3a3228');
+  for (let i = 0; i < count; i++) {
+    const x = x0 + ((x1 - x0) * (i + 0.5)) / count, sag = Math.sin(Math.PI * (i + 0.5) / count) * 0.18;
+    kit.sphere([x, y - sag, z], 0.13, color, { finish: 'shiny' });
+    kit.beam([x, y - sag + 0.13, z], [x, y + 0.18 - sag * 0.4, z], 0.008, '#3a3228');
+  }
+}
+
+/** A stack of fish crates on a pier. */
+export function crates(kit, x, z, { yaw = 0, count = 3, color = '#3a6aa8' } = {}) {
+  for (let i = 0; i < count; i++) {
+    const level = Math.floor(i / 2), side = i % 2;
+    kit.box([x + (side - 0.5) * 0.62 * Math.cos(yaw), 0.16 + level * 0.32, z - (side - 0.5) * 0.62 * Math.sin(yaw)], [0.6, 0.3, 0.42], i % 3 === 2 ? '#c8a020' : color, { rot: [0, yaw + (i % 2) * 0.08, 0] });
+  }
+}
+
+export { createKit };

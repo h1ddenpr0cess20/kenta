@@ -1,0 +1,22 @@
+{
+  "name": "kenta",
+  "version": "0.1.0",
+  "description": "Kenta: The Open Hand. A story-driven martial arts coming-of-age epic on the Madness Engine.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#main"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}
