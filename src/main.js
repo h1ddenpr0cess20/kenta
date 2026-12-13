@@ -277,13 +277,19 @@ async function prepare(ch, my) {
   for (const id of peopleIn(ch.beats)) { if (story !== my) return; const def = personById(id); if (!roster.has(def)) { await frames(1); roster.warm(def); } }
 }
 
-/** How it all came out, for the epilogue: how many he let up, and how many he put down. */
-function tally() {
+/** Of the story's fights that end on the knees, how many he won, and of those how many he let up (this telling). */
+function endings() {
   const flags = save.flags;
   const ended = storyFights().filter((f) => f.fight.finish && f.id && flags[`${f.id}Won`]);
-  const spared = ended.filter((f) => flags[`${f.id}Mercy`]).length, cut = ended.length - spared;
-  if (!ended.length) return 'He had won nothing worth telling. He told it anyway.';
-  const knelt = `Over forty years, ${ended.length} ${ended.length === 1 ? 'fighter' : 'fighters'} knelt in front of him at the end of a fight.`;
+  const spared = ended.filter((f) => flags[`${f.id}Mercy`]).length;
+  return { ended: ended.length, spared, cut: ended.length - spared };
+}
+
+/** How it all came out, for the epilogue: how many he let up, and how many he put down. */
+function tally() {
+  const { ended, spared, cut } = endings();
+  if (!ended) return 'He had won nothing worth telling. He told it anyway.';
+  const knelt = `Over forty years, ${ended} ${ended === 1 ? 'fighter' : 'fighters'} knelt in front of him at the end of a fight.`;
   if (!cut) return `${knelt} He let every one of them up.`;
   if (!spared) return `${knelt} He put every one of them down. He keeps their names.`;
   return `${knelt} He let ${spared} up with a bow, and put ${cut} down with the knife-hand. He keeps the names of the ${cut}.`;
@@ -384,7 +390,7 @@ function between(ch, next, my) {
       : [{ label: 'Main Menu', pick: () => { resolve(false); game.mainMenu(); } }];
     const sub = next
       ? `${esc(ch.title)} · ${esc(ch.name)}<br><small>Next: ${esc(next.name)}, ${next.year}</small>`
-      : `Let up: ${save.mercy} · Put down: ${save.cuts}`;
+      : `Let up: ${endings().spared} · Put down: ${endings().cut}`;
     open(S.resultsScreen(game, { title: next ? 'Chapter Done' : 'The End', tone: 'gold', sub, options }));
   });
 }
