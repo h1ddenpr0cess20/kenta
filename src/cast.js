@@ -167,7 +167,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'athletic', height: 0.2, muscle: 0.3, weight: -0.2, face: 'oval', jaw: 0.1, cheekbones: 0.6, eyeShape: 'almond', noseBridge: 0.1, brows: 'natural' }, hair: 'curtains', beard: null,
     outfit: ['briefs', 'giPants', 'giTop', 'belt'], look: { skin: '#eccaa8', iris: '#2a1e16', hair: '#1a1410', gi: '#1e2a4a', belt: BELT.brown },
     stance: 'taekwondo', chain: ['oi-zuki', 'gyaku-zuki'], heavy: 'spin-kick', kick: 'roundhouse', art: ['oi-zuki', 'gyaku-zuki', 'spin-kick'], weapon: 'fists',
-    health: 92, speed: 1.08, power: 0.9, ai: { press: 0.65, guard: 0.5, side: 0.6 },
+    health: 100, speed: 1.08, power: 0.98, ai: { press: 0.65, guard: 0.5, side: 0.6 },
   },
   {
     id: 'ren19', name: 'Ren Takamine', title: 'The Champion', hue: '#e8c050',
@@ -190,7 +190,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'stocky', height: -0.2, muscle: 0.6, weight: 0.5, shoulders: 0.7, neck: 0.9, face: 'square', jaw: 0.8, eyeShape: 'monolid', noseShape: 'broad', brows: 'natural' }, hair: 'buzz', beard: null,
     outfit: ['briefs', 'giPants', 'giTop', 'belt'], look: { skin: '#d6a882', iris: '#1c140e', hair: '#141210', gi: GI, belt: BELT.brown },
     stance: 'karate', chain: ['oi-zuki', 'gyaku-zuki'], heavy: 'seiken', kick: 'mae-geri', art: ['gyaku-zuki', 'seiken'], weapon: 'fists',
-    health: 112, speed: 0.88, power: 0.92, ai: { press: 0.35, guard: 0.9, side: 0.2 },
+    health: 124, speed: 0.9, power: 0.96, ai: { press: 0.35, guard: 0.9, side: 0.2 },
   },
   {
     id: 'kaori', name: 'Kaori Chinen', title: 'Quickstep', hue: '#3ac8b8',
