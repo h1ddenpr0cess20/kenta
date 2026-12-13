@@ -321,10 +321,13 @@ const director = createDirector({
   }),
   train(o, actor) {
     talk.skip(false);
+    // He faces the boards, which are put in front of him, until it is done (not the others, as he would in a scene).
+    const was = actor.face;
+    actor.face = actor.f.yaw;
     const session = createBoardBreak(GFX, stage, actor, o, { meter, hud, sound, fx, shake });
     story.train = session;
     hud.show(true, true);
-    return session.done.then((r) => { if (story) story.train = null; hud.show(false); return r; });
+    return session.done.then((r) => { if (story) story.train = null; actor.face = was; hud.show(false); return r; });
   },
 });
 
