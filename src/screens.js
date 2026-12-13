@@ -128,9 +128,9 @@ export function pickScreen(game, { title, people, isOpen = () => true, locked = 
     if (!isOpen(c)) { info.innerHTML = `<h2>???</h2><h3>${esc(locked)}</h3>`; game.preview.person(null); return; }
     info.innerHTML = `<h2>${esc(c.name)}</h2><h3>${esc(c.title)}${c.year ? ` · ${c.year}` : ''}</h3><p>${esc(c.blurb ?? '')}</p>
       <div class="stats">
-        <span>Health</span>${meter(c.health / 100, 1.5, 0.7)}
-        <span>Speed</span>${meter(c.speed, 1.15, 0.85)}
-        <span>Power</span>${meter(c.power, 1.35, 0.4)}
+        <span>Health</span>${meter(c.health, 200, 60)}
+        <span>Speed</span>${meter(c.speed, 1.2, 0.75)}
+        <span>Power</span>${meter(c.power, 1.4, 0.35)}
         <span>Stance</span><div>${esc(STANCES[c.stance] ?? c.stance)}</div>
         <span>Chain</span><div>${c.chain.map((m) => MOVE_NAMES[m] ?? m).join(' → ')}</div>
         <span>Heavy</span><div>${MOVE_NAMES[c.heavy] ?? c.heavy}</div>

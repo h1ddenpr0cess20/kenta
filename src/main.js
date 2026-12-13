@@ -176,11 +176,12 @@ const preview = (() => {
         stage.target.set(0.2 - Math.cos(yaw) * 1.5, 1.3, -5.4 + Math.sin(yaw) * 1.5);
       } else if (kind === 'person' && f) {
         f.place(0, 0, 0.45);
-        const yaw = 0.45 + Math.sin(clock * 0.25) * 0.22, off = -0.55;
+        // Whole, and to the right of the cards and the panel beside them.
+        const yaw = 0.45 + Math.sin(clock * 0.25) * 0.22, off = -1.45;
         view.aim.yaw = yaw;
-        view.aim.pitch = 0.1;
-        view.aim.zoom = 0.33;
-        stage.target.set(Math.cos(yaw) * off, 1.0, -Math.sin(yaw) * off);
+        view.aim.pitch = 0.08;
+        view.aim.zoom = 0.46;
+        stage.target.set(Math.cos(yaw) * off, 0.95, -Math.sin(yaw) * off);
       } else {
         view.aim.yaw = clock * 0.05;
         view.aim.pitch = 0.22;
