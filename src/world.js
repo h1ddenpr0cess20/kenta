@@ -12,6 +12,7 @@
  * Okinawa's trees are the engine's grove (the Ryukyu pine, fukugi, the cherry in bloom, the banyan, itajii), each
  * grown whole, a few of each kind, and drawn as copies: a place's pines are a few pines turned and sized.
  */
+import { house, HOUSE_TYPES } from './houses.js';
 import { shopfront } from './shopfront.js';
 import { createBuildings } from 'madness-engine/buildings';
 import { Batch, Mesher } from 'madness-engine/mesher';
@@ -100,7 +101,14 @@ export function createStamps(GFX) {
   };
   return {
     /** One of the library's buildings (`type`, `variant`), its front toward +z turned by `yaw`, standing at (x, y, z). */
-    building(type, x, z, { yaw = 0, variant = 0, scale = BUILDING_SCALE, tint = null, y = 0, skip = [] } = {}) {
+    building(type, x, z, { yaw = 0, variant = 0, scale = BUILDING_SCALE, tint = null, y = 0, skip = [], library: fromLibrary = false } = {}) {
+      // Okinawa's houses are drawn at full size (houses.js): `scale` is still given in the library's terms, so a
+      // house asked for larger than the rest is as much larger. (`library` asks for the engine's own, the Tokyo
+      // pack's, where the place is not Okinawa.)
+      if (HOUSE_TYPES.has(type) && !fromLibrary) {
+        batch.stamp(template(`house:${type}:${variant}`, (m) => house(m, type, variant)), x, y, z, yaw, scale / BUILDING_SCALE, tint);
+        return;
+      }
       const parts = { ...library.modelFor(type, { variant }).parts };
       for (const s of skip) delete parts[s];
       batch.stamp(parts, x, y, z, yaw, scale, tint);

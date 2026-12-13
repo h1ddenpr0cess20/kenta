@@ -575,8 +575,8 @@ function alley({ GFX, kit, flat, stamps, add, lamp, live }) {
     // Air conditioners up the front.
     for (let n = 0; n < 2; n++) kit.box([x - 2.6 + r() * 1.2, 3.6 + n * 1.3 + r() * 0.3, front + dir * 0.22], [0.8, 0.56, 0.3], '#c8c8c4');
   };
-  A.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, -11, { variant: i % 4 }); signs(x, -7, 1, i); });
-  B.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, 11, { yaw: Math.PI, variant: (i + 2) % 4 }); signs(x, 7, -1, i + 9); });
+  A.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, -11, { variant: i % 4, library: true }); signs(x, -7, 1, i); });
+  B.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, 11, { yaw: Math.PI, variant: (i + 2) % 4, library: true }); signs(x, 7, -1, i + 9); });
   // The towers behind, the city going up.
   for (let i = 0; i < 7; i++) {
     stamps.building('neontower', -36 + i * 12 + (r() - 0.5) * 4, -24 - r() * 6, { variant: i % 3 });
