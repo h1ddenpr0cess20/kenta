@@ -71,8 +71,9 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     wait = 0,
     range = 5.3,
     first = true;
-  // The dockhand follows a clear path between the moorings.
+  // The dockhand follows a clear path between the moorings, and waits for whoever is in his way.
   let walker,
+    walkDir = -1,
     elapsed = 0;
 
   const view = stage.view;
@@ -303,7 +304,9 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       const step = (dt * (running ? 5.3 : 2.55)) / Math.max(1, Math.hypot(mx, mz));
       const next = { x: state.x, z: state.z };
       move(next, mx * step, mz * step);
-      if (!tasks.some((t) => t.person && dist(t, next) < 0.8 && dist(t, next) < dist(t, state))) {
+      // Nobody walks through anybody: not those at the markers, not the dockhand.
+      const others = [...tasks.filter((t) => t.person), ...(walker ? [walker] : [])];
+      if (!others.some((o) => dist(o, next) < 0.8 && dist(o, next) < dist(o, state))) {
         state.x = next.x;
         state.z = next.z;
       }
@@ -322,9 +325,19 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       walker.perform({ clip: 'walk' });
     }
     if (walker) {
-      const phase = (elapsed - 2) % 48;
-      walker.x = 6 - 1.35 * (phase < 24 ? phase : 48 - phase);
-      walker.yaw = phase < 24 ? -Math.PI / 2 : Math.PI / 2;
+      // Kenta just ahead of him on the quay: he stops, turns to him and waits, and walks on once the way is clear.
+      const ahead = (state.x - walker.x) * walkDir, blocked = Math.abs(state.z - walker.z) < 0.9 && ahead > -0.2 && ahead < 1.5;
+      if (blocked) {
+        if (walker.acting.clip !== 'idle') walker.perform({ clip: 'idle' });
+        const face = Math.atan2(state.x - walker.x, state.z - walker.z) - walker.yaw;
+        walker.yaw += Math.atan2(Math.sin(face), Math.cos(face)) * (1 - Math.exp(-6 * dt));
+      } else {
+        if (walker.acting.clip !== 'walk') walker.perform({ clip: 'walk' });
+        walker.x += walkDir * 1.35 * dt;
+        if (walker.x < -26.4) walkDir = 1;
+        if (walker.x > 6) walkDir = -1;
+        walker.yaw = walkDir < 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
     }
     for (const f of cast) {
       f.since += dt;
