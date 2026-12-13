@@ -1,14 +1,11 @@
 import { KENTA, personById } from './cast.js';
-import { move, sites, cameraRange } from './island.js';
+import { move, cameraRange } from './island.js';
 import { chart, directions, colors } from './chart.js';
-import { advanceCrossing, crossing, endings, memories, letters, activities, resolveBout, bonus } from './journey.js';
+import { advanceCrossing, crossing, endings, memories, letters, activities, resolveBout, bonus, returnTrips, walkerAt } from './journey.js';
 import './explore.css';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (a, b, x) => Math.min(b, Math.max(a, x));
-
-/** Who the dockhand is who walks the quay at `index` (an age): Sakuma, then Okabe. */
-const walkerAt = (index) => (index < 4 ? 'sakuma' : 'okabe');
 
 /** Everyone the town has out at the journey's `state`: Kenta as he is, the people at the markers, the dockhand. */
 export function townPeople(state) {
@@ -36,10 +33,10 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
   hud.id = 'island';
   document.body.append(hud);
   hud.innerHTML = `
-    <header><small>HAMASAKI　 /　${def.year}　 ·　 AGE ${def.age}</small>
+    <header><small>HAMASAKI&emsp; /&emsp;${def.year}&emsp; ·&emsp; AGE ${def.age}</small>
     <h2></h2><span id="direction">↑</span><span id="destination"></span></header>
     <aside><canvas width="408" height="368"></canvas>
-    <div>◆ Story　<span>◆ Night boats</span></div></aside>
+    <div>◆ Story&emsp;<span>◆ Night boats</span></div></aside>
     <footer><button id="interact"></button><div id="guide"></div></footer>
     <button id="journal">Journal</button>
     <div id="rhythm" hidden>Strike inside the gold band <div><em></em></div><strong></strong></div>`;
@@ -93,32 +90,27 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
   hero.yaw = yaw + Math.PI;
   view.step(0, true);
   function travel() {
-    const stops = ['quay', ...crossing.slice(0, state.crossing).map((step) => step.site)];
     menu(
       'Return trips',
       'Follow the night boats to open new stops.',
       [
         { label: 'Back to journal', pick: journal },
-        ...stops.map((site) => {
-          const [x, z, name] = sites[site];
-          return {
-            label: name,
-            pick: () => {
-              state.x = x;
-              state.z = z + 1.5;
-              if (site === 'shrine') state.z = z - 1.5;
-              game.persist();
-              game.explore();
-            },
-          };
-        }),
+        ...returnTrips(state).map(({ name, x, z }) => ({
+          label: name,
+          pick: () => {
+            state.x = x;
+            state.z = z;
+            game.persist();
+            game.explore();
+          },
+        })),
       ],
       true,
     );
   }
   function journal() {
-    const progress = `Memories ${state.age}/8　 ·　 Night boats ${state.crossing}/${crossing.length}<br>
-      Training ${state.training}/3　 ·　 Power +${Math.round(bonus(state) * 100)}%<small>Select an activity to mark its route.</small>`;
+    const progress = `Memories ${state.age}/8&emsp; ·&emsp; Night boats ${state.crossing}/${crossing.length}<br>
+      Training ${state.training}/3&emsp; ·&emsp; Power +${Math.round(bonus(state) * 100)}%<small>Select an activity to mark its route.</small>`;
     const atlas = document.createElement('canvas');
     atlas.width = 816;
     atlas.height = 736;
@@ -131,7 +123,7 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
         { label: 'Resume', pick: () => game.open(null) },
         ...tasks.map((t) => ({
           label: `<span style="color:${colors[t.kind]}">◆</span> ${t.label}`,
-          value: () => t.name + (t === target ? '　✓' : ''),
+          value: () => t.name + (t === target ? '&emsp;✓' : ''),
           pick: () => {
             state.track = t.kind;
             target = t;

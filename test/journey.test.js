@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directions } from '../src/chart.js';
 import { clear, move, cameraRange, sites } from '../src/island.js';
-import { activities, advanceCrossing, bonus, crossing, endings, journey, memories, resolveBout } from '../src/journey.js';
+import { activities, advanceCrossing, bonus, crossing, endings, journey, memories, resolveBout, returnTrips, walkerAt } from '../src/journey.js';
 import { checkSave } from '../src/save.js';
 import { PEOPLE, KENTA, hasPerson } from '../src/cast.js';
 import { PLACES } from '../src/places.js';
@@ -76,6 +76,34 @@ test('wardrobe rules prevent broken combinations from returning', () => {
     assert.ok(!has('giPants') && !has('boots'), c.id);
     if (has('belt')) assert.ok(has('giTop') && has('trousers') && c.look.wool && c.look.gi, c.id);
     if (has('hoodie')) assert.ok(!has('tshirt'), c.id);
+  }
+});
+
+test('every return trip lands on clear ground, survives reload and allows walking away', () => {
+  for (let step = 0; step <= crossing.length; step++) {
+    const state = journey({ crossing: step, ending: step === crossing.length ? 'bridge' : '' });
+    const stops = returnTrips(state);
+    assert.equal(stops.length, step + 1);
+    for (const { x, z, name } of stops) {
+      const landed = { ...state, x, z };
+      assert.ok(clear(x, z), name);
+      assert.deepEqual(checkSave({ journey: landed }).journey, landed, name);
+      const position = { x, z };
+      move(position, 0.2, 0);
+      assert.ok(position.x > x, name);
+    }
+  }
+});
+
+test('villagers only appear once when errands, drills and rival matches coincide', () => {
+  for (let age = 0; age <= memories.length; age++) {
+    for (let step = 0; step <= crossing.length; step++) {
+      for (let mail = 0; mail <= 6; mail++) {
+        const people = activities({ age, crossing: step, mail }).map(t => t.person).filter(Boolean);
+        people.push(walkerAt(age));
+        assert.equal(new Set(people).size, people.length, 'memory ' + age + ' with ' + people);
+      }
+    }
   }
 });
 

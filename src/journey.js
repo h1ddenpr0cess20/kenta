@@ -178,6 +178,20 @@ export function journey(raw = {}) {
     rivals: count('rivals', 255),
   };
 }
+// Stop short of the marker so Kenta doesn't arrive inside a villager.
+// Approach the fish landing from town to avoid the stacks of crates.
+export function returnTrips(state) {
+  const stops = ['quay', ...crossing.slice(0, state.crossing).map((step) => step.site)];
+  return stops.map((site) => {
+    const [x, z, name] = sites[site];
+    return { name, x, z: z + (site === 'quay' || site === 'shrine' ? -1.5 : 1.5) };
+  });
+}
+
+// Okabe is the rival in the fifth memory, and Yui teaches in the sixth.
+// Keep their other duties with the previous villager until they are free.
+export const walkerAt = (index) => (index < 5 ? 'sakuma' : 'okabe');
+
 export function activities(state) {
   const i = Math.min(state.age, memories.length - 1),
     story = memories[i];
@@ -201,7 +215,7 @@ export function activities(state) {
   );
   const letter = letters[Math.floor(state.mail / 2)];
   if (letter)
-    add('mail', letter[state.mail % 2], state.mail % 2 ? 'Deliver parcel' : 'Collect parcel', i < 4 ? 'shoei' : 'yui');
+    add('mail', letter[state.mail % 2], state.mail % 2 ? 'Deliver parcel' : 'Collect parcel', i < 6 ? 'shoei' : 'yui');
   return tasks;
 }
 export function resolveBout(state, kind, won) {

@@ -285,11 +285,16 @@ async function enterTown() {
   const making = !places.has('town') || people.some((d) => !roster.built(d));
   if (making) {
     talk.black(true);
+    // Uploading each new character renders the entire stage. Detach the
+    // previous scene while covered, keeping the cached place for later.
+    place?.leave();
+    place = null;
     forging.classList.add('on');
     await frames(2);
     if (!places.has('town') && alive()) {
       forging.textContent = 'Opening the harbor…';
       await frames(1);
+      if (!alive()) return;
       builtPlace('town');
       await frames(1);
     }
