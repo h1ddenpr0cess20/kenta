@@ -1,3 +1,4 @@
+import { journey } from './journey.js';
 /**
  * How far the story has got and what was chosen along the way: the chapter reached, the chapters
  * finished, the flags the choices and fights set (story.js), how many he let up off their knees and
@@ -24,6 +25,7 @@ export const DIFFICULTIES = Object.freeze({
 export function freshSave() {
   return {
     /** The chapter the story is at (its id), and those finished. */
+    journey: journey(),
     chapter: 'prologue',
     finished: [],
     /** What was chosen, and how each fight went (story.js sets them). */
@@ -45,6 +47,7 @@ export function checkSave(raw, chapters = null) {
   const ids = chapters?.map((c) => c.id);
   const out = {
     ...base,
+    journey: journey(raw.journey),
     chapter: typeof raw.chapter === 'string' && (!ids || ids.includes(raw.chapter)) ? raw.chapter : base.chapter,
     finished: Array.isArray(raw.finished) ? [...new Set(raw.finished.filter((x) => typeof x === 'string' && (!ids || ids.includes(x))))] : [],
     flags: raw.flags && typeof raw.flags === 'object' && !Array.isArray(raw.flags)

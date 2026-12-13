@@ -1,3 +1,4 @@
+import { town } from './town.js';
 /**
  * Where Kenta's life happens: seven places, each built from the engine's library (world.js) and lit
  * in a mood of its own. The fighters are kept within `ring` meters of the middle of each; whatever
@@ -179,6 +180,7 @@ export const PLACES = Object.freeze([
   },
 ]);
 
+export const TOWN = { ...PLACES[0], id: 'town', name: 'Hamasaki', make: town, sea: { sea: 'calm', sky: 'noon', y: -1.4 }, fog: ['#b3d3da', .009], film: { ...FILMS.memory, filter: 'saturate(1.09)', grain: .025 } };
 export const placeById = (id) => PLACES.find((p) => p.id === id) ?? PLACES[0];
 
 // ———————————————————————————————————————————————— building them

@@ -13,7 +13,8 @@ import { createStage } from 'madness-engine/stage';
 import { padLabel } from 'madness-engine/gamepad';
 
 import { FIGHT_VIEW, createFightCamera } from './camera.js';
-import { placeById, buildPlace } from './places.js';
+import { explore } from './explore.js';
+import { TOWN, placeById, buildPlace } from './places.js';
 import { personById, kentaById } from './cast.js';
 import { createBrain } from './ai.js';
 import { createMatch, CPU_CUTS, SLOW } from './match.js';
@@ -68,7 +69,7 @@ function toScreen(x, y, z) {
 }
 const p1 = createPlayerOne(host, {
   // On a touch screen, a finger held on the fight pushes Kenta toward it.
-  anchor: () => (touch && fight ? toScreen(fight.fighters[0].x, 1, fight.fighters[0].z) : null),
+  anchor: () => (touch && roaming ? toScreen(roaming.hero.x,1,roaming.hero.z) : touch && fight ? toScreen(fight.fighters[0].x, 1, fight.fighters[0].z) : null),
 });
 for (const b of document.querySelectorAll('#touch [data-press]')) {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); sound.wake(); p1.press(b.dataset.press); });
@@ -88,7 +89,7 @@ const shared = {};
 const places = new Map();
 let place = null;
 const builtPlace = (id) => {
-  const def = placeById(id);
+  const def = id === 'town' ? TOWN : placeById(id);
   if (!places.has(def.id)) places.set(def.id, buildPlace(GFX, stage, def, shared));
   return places.get(def.id);
 };
@@ -196,6 +197,24 @@ const preview = (() => {
 
 // ———————————————————————————————————————————————— screens
 
+let roaming = null;
+function stopExploring() {
+  roaming?.dispose();
+  roaming = null;
+}
+function journeyMenu(title, sub, options) {
+  const panel = S.resultsScreen(game, { title, tone:'gold', sub, options });
+  panel.el.classList.add('journal-page');
+  open(panel);
+}
+function enterTown() {
+  game.home();
+  preview.clear();
+  open(null);
+  usePlace('town');
+  sound.music('harbor');
+  roaming = explore({ stage, roster, input:p1, game, menu:journeyMenu, fight:startFight, stop:stopExploring, project:toScreen });
+}
 let screen = null;
 function open(s) {
   screen = s;
@@ -208,7 +227,7 @@ function open(s) {
 
 /** The game, as the screens see it. */
 const game = {
-  save, sound, touch, preview,
+  save, sound, touch, preview, explore: enterTown,
   lastMain: 0,
   open,
   persist: () => writeSave(save),
@@ -226,6 +245,7 @@ const game = {
   resetCamera() { cam.reset(); },
   /** Back to the menus from anywhere: the story stopped, the fight left. */
   home() {
+    stopExploring();
     stopStory();
     leaveFight();
     talk.black(false);
@@ -350,6 +370,7 @@ function stopStory() {
 
 /** Plays the story from chapter `id` on, a chapter at a time, until the end or the menu. */
 async function playStory(id) {
+  stopExploring();
   stopStory();
   leaveFight();
   paused = false;
@@ -448,7 +469,7 @@ async function startFight(cfg) {
   forging.classList.remove('on');
   for (const f of fighters) stage.scene.add(f.root);
   const level = DIFFICULTIES[save.settings.difficulty];
-  fighters[0].dealt = 1;
+  fighters[0].dealt = cfg.power ?? 1;
   // (How hard the computer hits, by the difficulty.)
   fighters[1].dealt = level.hurt;
   const brain = createBrain(fighters[1], level);
@@ -593,6 +614,12 @@ async function ended(winner) {
   const won = cfg.objective ? !!m.goal?.met || (winner === 0 && last?.by === 'ko') : winner === 0;
   save.record[won ? 'wins' : 'losses']++;
   writeSave(save);
+  if (cfg.mode === 'journey') {
+    leaveFight();
+    sound.intensity(0);
+    cfg.done(won);
+    return;
+  }
   if (cfg.mode !== 'story') { freeResults(won); return; }
   const result = { won, mercy: won ? m.mercy : null, by: last?.by ?? null, gaveUp: false, sides: fighters.map((f) => ({ x: f.x, z: f.z, yaw: f.yaw, state: f.state })) };
   const back = async (r) => {
@@ -670,8 +697,9 @@ function step(dt) {
   }
 
   if (fight) updateFight(dt, menuTook);
+  else if (roaming) { if (!menuTook && !screen) roaming.update(dt); }
   else if (story) updateStory(dt, menuTook);
-  else { preview.update(dt); fx.update(dt); }
+  else if (!screen?.el.classList.contains('journal-page')) { preview.update(dt); fx.update(dt); }
   place?.update(dt, time, stage.target);
   fx.weather(dt, stage.target.x, stage.target.z);
   stage.shake *= Math.exp(-dt * 14);
@@ -733,17 +761,16 @@ function updateFight(dt, menuTook) {
 
 game.applySettings();
 {
-  // Behind the loading screen: the dojo on the bluff, and the man who keeps it, each drawn once so their
+  // Warm the title scene only when needed. Draw the dojo and its keeper once so their
   // shaders are compiled and their textures sent before the title wants them.
   const label = loading.querySelector('span');
   label.textContent = 'Sweeping the yard…';
   await frames(1);
-  usePlace('home');
-  const at = chapterById(save.chapter) ?? CHAPTERS[0];
-  for (const id of new Set(['oshiro', at.kenta])) {
+  if (!params.has('town')) {
+    usePlace('home');
     label.textContent = 'Lighting the lanterns…';
     await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
-    const f = roster.fighter(kentaById(id));
+    const f = roster.fighter(kentaById('oshiro'));
     f.reset(false);
     f.place(stage.target.x, stage.target.z, 0);
     f.root.scale.setScalar(1e-3);
@@ -757,7 +784,8 @@ game.applySettings();
   }
 }
 
-if (params.has('chapter')) playStory(params.get('chapter'));
+if (params.has('town')) enterTown();
+else if (params.has('chapter')) playStory(params.get('chapter'));
 else { preview.title(); open(S.titleScreen(game)); sound.music(MENU_MUSIC); }
 {
   let last = null, due = 0;
@@ -776,5 +804,5 @@ loading.classList.add('hidden');
 // For tests and the curious.
 globalThis.kenta = {
   game, stage, director, talk, save, perf, roster, usePlace, startFight, playStory, freeConfig,
-  get fight() { return fight; }, get story() { return story; }, get place() { return place; }, get screen() { return screen; },
+  get roaming() { return roaming; }, get fight() { return fight; }, get story() { return story; }, get place() { return place; }, get screen() { return screen; },
 };

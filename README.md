@@ -11,7 +11,19 @@ npm run dev
 
 `?chapter=<id>` starts the story at a chapter, skipping the menus. `?renderer=webgl` forces WebGL 2, and `?lowres` draws one pixel per CSS pixel.
 
-## The story
+## Explore Hamasaki
+
+Select **Explore Hamasaki** from the main menu or launch with `?town`. Start at the fish landing in 1985. The town is one continuous outdoor map. Walk to a gold marker to take on a story encounter, or spend time training and running errands first. Fights take place in separate arenas. The eighth win leaves the town open for free exploration.
+
+Use WASD or the left stick to walk. Hold Shift or guard to run. Turn with Q/E or the right stick, and press C to look forward again. Use Enter or the south button to interact. Tab or Escape opens the field journal. On touchscreens, drag to walk and tap the action prompt.
+
+- **Green** marks the dojo drill. Hit inside the band three times in five attempts for a 4% power increase. Train up to three times per life stage.
+- **Red** marks an optional match. The first win at each age adds 1% power permanently.
+- **Blue** marks pickup and delivery points. Complete three errands for up to 6% extra power.
+
+Position and progression save in this browser. Options lets you restart either campaign independently. Free Fight shares people met and stages reached. The original dialogue and branching choices remain available in Classic story.
+
+## Classic story
 
 | # | Chapter | Year | Where | Kenta |
 | --- | --- | --- | --- | --- |
@@ -62,7 +74,8 @@ The music is new as well: one piece for each place and mood, written in the Ryuk
 
 ## Modes
 
-- **Story**: from the prologue, or Continue from where you left off.
+- **Explore Hamasaki** follows Kenta from the quay to his own dojo.
+- **Classic story** starts with the prologue or continues from your last chapter.
 - **Chapters**: play any chapter you have reached again.
 - **Free Fight**: any of Kenta's eight ages against anyone the story has introduced, in any place you have been.
 - **Options**: difficulty (Story, Normal, Hard), text speed, music and effects volume, screen shake, graphics and model detail, restarting the story, erasing the save.
