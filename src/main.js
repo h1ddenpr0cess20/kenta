@@ -438,8 +438,9 @@ async function startFight(cfg) {
   forging.classList.remove('on');
   for (const f of fighters) stage.scene.add(f.root);
   const level = DIFFICULTIES[save.settings.difficulty];
-  fighters[0].hurt = 1;
-  fighters[1].hurt = level.hurt;
+  fighters[0].dealt = 1;
+  // (How hard the computer hits, by the difficulty.)
+  fighters[1].dealt = level.hurt;
   const brain = createBrain(fighters[1], level);
   const trails = fighters.map((f) => (f.weapon.fists ? null : createTrail(GFX, stage.scene, f.def.hue)));
   const tips = cfg.hint === 'tutorial' ? TUTORIAL() : cfg.hint && cfg.hint !== 'finish' ? [esc(cfg.hint)] : [];

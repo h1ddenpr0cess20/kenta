@@ -92,7 +92,7 @@ export function land(a, b, at, events = () => {}, share = 1) {
   const dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz) || 1;
   const ux = dx / dist, uz = dz / dist;
   const shove = (f, k) => { f.vx = ux * k * 4; f.vz = uz * k * 4; };
-  let damage = d.damage * a.def.power * (a.hurt ?? 1) * (d.kick ? 1 : a.blade.power) * (art ? ART.damage : 1) * share;
+  let damage = d.damage * a.def.power * (a.dealt ?? 1) * (d.kick ? 1 : a.blade.power) * (art ? ART.damage : 1) * share;
   const front = Math.abs(angleTo(b.yaw, Math.atan2(a.x - b.x, a.z - b.z))) < 1.75;
   const guarding = (b.state === 'block' || b.state === 'blockstun') && front;
 
