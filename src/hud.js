@@ -56,7 +56,7 @@ export function createHud(root = document.getElementById('hud')) {
       });
       clock.textContent = m.clock > 0 && Number.isFinite(m.clock) && m.clock < 1e6 ? String(Math.ceil(m.clock)) : '∞';
       clock.classList.toggle('low', m.clock > 0 && m.clock <= 10 && m.phase === 'fight');
-      round.textContent = `Round ${m.round}`;
+      round.textContent = rounds > 1 ? `Round ${m.round}` : '';
       if (bannerFor > 0) { bannerFor -= dt; if (bannerFor <= 0) banner.classList.remove('show'); }
     },
 
