@@ -11,7 +11,7 @@ import {
   crates,
   floats,
 } from './world.js';
-import { bridges, houses, kilns, landmarks, trees, street, planters } from './island.js';
+import { bridges, inlet, houses, kilns, landmarks, trees, street, planters } from './island.js';
 
 export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
   function ground(type, color, w, d, x, z, y, repeat) {
@@ -39,21 +39,38 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
   for (const x of [-74, -54, -28, -16, 0, 17, 29, 54, 73]) {
     ground('concrete', '#d1bfaa', x === 0 ? 8 : 3, 34, x, 4, 0.006, 7);
   }
+  // Paths meet the deck at the bank edges. Fit the boards to that exact span
+  // so neither a paving overlay nor slivers of the dark support show through.
+  const { north, south } = inlet;
+  const boardCount = 28;
+  const pitch = (south - north) / boardCount;
+  const northPath = -78, southPath = -13;
   for (const x of bridges) {
     const width = x === 0 ? 5 : 4;
-    ground('cobble', '#dbc5a5', width, 26, x, -26, 0.01, 6);
-    ground('cobble', '#dfcbb6', width, 31, x, -62.5, 0.012, 6);
-    kit.box([x, -0.29, -43], [6.8, 0.54, 10.5], '#673520');
-    for (let i = 0; i < 28; i++)
-      kit.box([x, -0.045, -47.86 + i * 0.36], [6.75, 0.1, 0.35], i % 2 ? '#b77148' : '#ab663f');
-    rail(kit, x, -48, -38, 3.25);
+    ground('cobble', '#dbc5a5', width, southPath - south, x, (south + southPath) / 2, 0.01, 6);
+    ground('cobble', '#dfcbb6', width, north - northPath, x, (north + northPath) / 2, 0.01, 6);
+    kit.box([x, -0.29, (north + south) / 2], [6.8, 0.54, south - north], '#673520');
+    for (let i = 0; i < boardCount; i++)
+      kit.box([x, -0.04, north + (i + 0.5) * pitch], [6.75, 0.1, pitch], i % 2 ? '#b77148' : '#ab663f');
+    rail(kit, x, north, south, 3.25);
   }
-  kit.slab(-78, -3, 30, -70, -0.055, 69, '#675e53');
-  ground('planks', '#c8915d', 8, 39, -74, 49.5, 0, 9);
-  rail(kit, -74, 31, 69, 3.55);
+  // Leave an opening in the seawall for the lighthouse walk. The top of
+  // the wall and the planks would otherwise occupy the same plane.
+  const west = -78, east = -70, start = 31, end = 69;
+  const walkX = (west + east) / 2;
+  const width = east - west, length = end - start;
+  kit.slab(-95, -2, 30.8, west, 0, 31.5, '#685f59');
+  kit.slab(east, -2, 30.8, 95, 0, 31.5, '#685f59');
+  kit.slab(west, -3, 30, east, -0.125, end, '#675e53');
+  const planks = floorMaterial(GFX, 'planks', { color: '#c8915d', repeat: [(9 * width) / length, 9] });
+  const deck = new GFX.Mesh(new GFX.BoxGeometry(width, 0.125, length), planks);
+  deck.position.set(walkX, -0.0625, (start + end) / 2);
+  deck.receiveShadow = true;
+  add(deck);
+  rail(kit, walkX, start, end, 3.55);
   for (let i = 0; i < 22; i++)
     for (const side of [-1, 1]) {
-      stamps.tree('boulder', -74 + side * (4.6 + 0.5 * Math.cos(i)), 31 + i * 1.82, {
+      stamps.tree('boulder', walkX + side * (4.6 + 0.5 * Math.cos(i)), start + i * 1.82, {
         size: 1.6 + (i % 3) * 0.22,
         y: -1.35,
         seed: i % 3,
@@ -65,7 +82,9 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
   ground('planks', '#bb875e', 16, 9, -66, -65, 0.017, 6);
   ground('terracotta', '#d99776', 17, 10, 66, -65, 0.017, 6);
   ground('dirt', '#ca8b62', 18, 12, 74, -23, 0.012, 4);
-  for (let x = -93; x < 93; x += 4) flat.slab(x, 0.012, 4, x + 2, 0.018, 4.1, '#eee0be');
+  for (let x = -93; x < 93; x += 4) {
+    if (x + 2 <= -3 || x >= 4) flat.slab(x, 0.012, 4, x + 2, 0.018, 4.1, '#eee0be');
+  }
   for (let x = -3; x <= 3; x++) flat.slab(x, 0.012, 1, x + 0.63, 0.02, 7, '#efdfbc');
   for (const [i, [x, z, type]] of houses.entries()) {
     stamps.building(type, x, z, { variant: type === 'machiya' ? i % 4 : 0 });
@@ -178,8 +197,7 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
   }
   for (const x of [-36, -29]) kit.cyl([x, 1.46, 18], 0.05, 2.92, '#70472f');
   floats(kit, -36, -29, 2.7, 18);
-  kit.slab(-95, -2, 30.8, 95, 0, 31.5, '#685f59');
-  flat.slab(-70, 0, 30.4, 94, 0.015, 30.75, '#d09b36');
+  flat.slab(east, 0, 30.4, 94, 0.015, 30.75, '#d09b36');
   // Drain covers, painted safety line and hawsers at the working edge.
   for (let x = -93; x < 54; x += 6) {
     flat.box([x, 0.008, 21.8], [0.88, 0.02, 0.31], '#635d54');

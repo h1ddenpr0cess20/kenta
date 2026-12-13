@@ -47,7 +47,7 @@ export function shopfront(m, type, variant) {
       timber(x, y, z, 0.43, h + 0.045, 0.03);
       timber(x, y, z + dir * 0.017, 0.385, h, 0.01, y < floor ? '#30505a' : ivory);
       for (let i = -2; i <= 2; i++) timber(x + i * 0.064, y, z + dir * 0.026, 0.009, h, 0.012, beam);
-      timber(x, y, z + dir * 0.026, 0.41, 0.012, 0.012, beam);
+      timber(x, y, z + dir * 0.038, 0.41, 0.012, 0.012, beam);
     }
     timber(x, floor + 0.115, front + 0.075, 0.54, 0.022, 0.16);
     timber(x, floor + 0.24, front + 0.15, 0.54, 0.018, 0.02);

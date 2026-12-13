@@ -41,10 +41,11 @@ export const houses = [
 ];
 // Each bank, the three bridges and the breakwater share their edges with the chart.
 export const bridges = [-54, 0, 54];
+export const inlet = { north: -48, south: -38 };
 export const land = [
-  [-94, -38, 94, 30],
-  [-94, -94, 94, -48],
-  ...bridges.map((x) => [x - 3, -48, x + 3, -38]),
+  [-94, inlet.south, 94, 30],
+  [-94, -94, 94, inlet.north],
+  ...bridges.map((x) => [x - 3, inlet.north, x + 3, inlet.south]),
   [-77, 30, -71, 68],
 ];
 export const landmarks = [
