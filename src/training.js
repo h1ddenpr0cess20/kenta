@@ -136,7 +136,7 @@ export function createBoardBreak(GFX, stage, actor, { move = 'seiken', tries = [
           } else {
             sound.thud();
             shake?.(0.03);
-            hud.banner('Too early. Too late. Too angry.', { tone: 'red', time: 1.2 });
+            hud.banner('Miss', { tone: 'red', sub: 'Too early. Too late. Too angry.', time: 1.4 });
             f.perform({ clip: 'hit', dur: 0.5 });
           }
         }
