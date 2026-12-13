@@ -74,7 +74,8 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
   // The dockhand follows a clear path between the moorings, and waits for whoever is in his way.
   let walker,
     walkDir = -1,
-    elapsed = 0;
+    elapsed = 0,
+    over = false;
 
   const view = stage.view;
 
@@ -280,6 +281,8 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     }
   }
   function update(dt) {
+    // Once it is over nothing more happens here: no one is spawned into the place that comes after it.
+    if (over) return;
     const press = input.has('start') || input.has('light');
     if (input.has('home')) {
       view.aim.yaw = hero.yaw - Math.PI;
@@ -387,6 +390,7 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
     update,
     hero,
     dispose() {
+      over = true;
       game.persist();
       hud.remove();
       for (const f of cast) {

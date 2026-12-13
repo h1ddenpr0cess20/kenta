@@ -432,6 +432,16 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   // Doors in the side walls (between the makiwara on the left) and the front: where the story's people come and go.
   add(room(GFX, { w: W, d: D, h: H, materials: [timberWall, shojiWall, shojiWall, timberWall], ceiling: floorMaterial(GFX, 'planks', { repeat: 5, color: '#6a4a30' }),
     doors: { left: [{ at: -DOJO_DOOR.z, width: 1.1, height: 2.2 }], right: [{ at: DOJO_DOOR.z, width: 1.1, height: 2.2 }], front: [{ at: -DOJO_DOOR.x, width: 1.3, height: 2.2 }] } }));
+  // Outside each door, the veranda boards it opens on: whoever comes in or goes out walks on them, not on nothing.
+  for (const [x0, z0, x1, z1] of [
+    // (The left wall's doors are measured along it the other way: its door is at +z, where 'enter-left' is.)
+    [-W / 2 - 2.4, DOJO_DOOR.z - 1.3, -W / 2, DOJO_DOOR.z + 1.3],
+    [W / 2, DOJO_DOOR.z - 1.3, W / 2 + 2.4, DOJO_DOOR.z + 1.3],
+    [DOJO_DOOR.x - 1.4, D / 2, DOJO_DOOR.x + 1.4, D / 2 + 2.4],
+  ]) {
+    kit.slab(x0, -0.6, z0, x1, -0.005, z1, '#9a7650');
+    for (const [x, z] of [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x0 + 0.1, z1 - 0.1], [x1 - 0.1, z1 - 0.1]]) kit.box([x, -0.9, z], [0.16, 0.8, 0.16], '#5a3a22');
+  }
   // The ceiling's beams and the posts along the walls.
   for (let z = -D / 2 + 1; z < D / 2; z += 2) flat.box([0, H - 0.18, z], [W, 0.26, 0.2], '#4a3220');
   for (const x of [-W / 2 + 0.12, W / 2 - 0.12]) for (let z = -D / 2 + 0.12; z <= D / 2; z += D / 3 - 0.08) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');

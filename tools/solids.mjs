@@ -7,6 +7,9 @@ import { buildPlace } from '../src/places.js';
 export const BAND = [0.25, 1.6];
 /** The grid's cell, in meters. */
 export const CELL = 0.1;
+/** The heights a floor can be at to be stood on (a quay, a deck, a step), and the coarser grid it is kept in. */
+export const FLOOR = [-0.2, 0.7];
+const FLOOR_CELL = 0.25;
 
 const stage = () => ({ scene: new GFX.Scene(), fixtureLights: [], film: { set() {} }, keyFrom: new GFX.Vector3(), setMood() {} });
 
@@ -19,11 +22,32 @@ export function solids(def, { skip = () => false } = {}) {
   const place = buildPlace(GFX, st, def);
   place.group.updateMatrixWorld(true);
   const cells = new Map();
+  const floor = new Set();
   let current = '';
   const key = (i, j) => i * 100003 + j;
   const v = new GFX.Vector3();
   const tri = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  /** A face turned up at a height a person stands at: every floor cell whose middle it covers. */
+  function ground(a, b, c) {
+    const lo = Math.min(a[1], b[1], c[1]), hi = Math.max(a[1], b[1], c[1]);
+    if (lo < FLOOR[0] || hi > FLOOR[1]) return;
+    const ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - a[0], vz = c[2] - a[2];
+    const area = ux * vz - uz * vx;
+    if (Math.abs(area) < 1e-6) return;
+    // (Up: its normal's height over its length, from the face's own sides.)
+    const uy = b[1] - a[1], vy = c[1] - a[1];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (Math.abs(ny) < 0.7 * Math.hypot(nx, ny, nz)) return;
+    const i0 = Math.floor(Math.min(a[0], b[0], c[0]) / FLOOR_CELL), i1 = Math.floor(Math.max(a[0], b[0], c[0]) / FLOOR_CELL);
+    const j0 = Math.floor(Math.min(a[2], b[2], c[2]) / FLOOR_CELL), j1 = Math.floor(Math.max(a[2], b[2], c[2]) / FLOOR_CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const px = (i + 0.5) * FLOOR_CELL - a[0], pz = (j + 0.5) * FLOOR_CELL - a[2];
+      const w1 = (px * vz - pz * vx) / area, w2 = (ux * pz - uz * px) / area;
+      if (w1 >= -1e-6 && w2 >= -1e-6 && w1 + w2 <= 1 + 1e-6) floor.add(key(i, j));
+    }
+  }
   function mark(a, b, c) {
+    ground(a, b, c);
     // Only the part of the triangle inside the band: if it reaches into it at all, its whole footprint, cut to the band.
     const lo = Math.min(a[1], b[1], c[1]), hi = Math.max(a[1], b[1], c[1]);
     if (hi < BAND[0] || lo > BAND[1]) return;
@@ -70,11 +94,13 @@ export function solids(def, { skip = () => false } = {}) {
       }
     }
   });
+  /** Whether there is a floor to stand on at (x, z) (not the sea, not a drop off the quay). */
+  const onFloor = (x, z) => floor.has(key(Math.floor(x / FLOOR_CELL), Math.floor(z / FLOOR_CELL)));
   const solid = (x, z) => cells.has(key(Math.floor(x / CELL), Math.floor(z / CELL)));
   /** What is solid at (x, z): the mesh's name and material, or null. */
   const what = (x, z) => cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? null;
   return {
-    place, cells: cells.size, solid, what,
+    place, cells: cells.size, solid, what, onFloor,
     /** Whether a person (radius `r`) standing at (x, z) touches anything solid. */
     hit(x, z, r = 0.25) {
       for (let dx = -r; dx <= r + 1e-9; dx += CELL / 2)

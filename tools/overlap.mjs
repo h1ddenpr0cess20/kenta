@@ -26,12 +26,14 @@ export function audit({ log = console.log } = {}) {
   // Fight rings: a fighter is kept within `ring` of the middle; nothing solid may stand in it.
   for (const def of PLACES) {
     const g = gridOf(def.id);
-    let bad = 0, first = null;
+    let bad = 0, first = null, dry = 0, wet = null;
     for (let r = 0; r <= def.ring; r += 0.1) for (let a = 0; a < Math.PI * 2; a += 0.05 / Math.max(r, 0.05)) {
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (g.hit(x, z, BODY)) { bad++; first ??= [x.toFixed(2), z.toFixed(2)]; }
+      if (!g.onFloor(x, z)) { dry++; wet ??= [x.toFixed(2), z.toFixed(2)]; }
     }
     if (bad) report(`ring ${def.id}: ${bad} points of the ring (r ${def.ring}) inside something, e.g. at ${first}`);
+    if (dry) report(`ring ${def.id}: ${dry} points of the ring (r ${def.ring}) with no floor under them, e.g. at ${wet}`);
   }
 
   // The story: everyone's place through every scene, and the ways they walk, as the director puts and walks them
@@ -47,6 +49,7 @@ export function audit({ log = console.log } = {}) {
           const g = gridOf(at.place);
           const thing = Math.hypot(x, z) < 12 && g.hit(x, z, BODY);
           if (thing) report(`${where()}: ${role} ${what} at ${x.toFixed(2)},${z.toFixed(2)} is inside something [${thing}]`);
+          if (Math.hypot(x, z) < 12 && !g.onFloor(x, z)) report(`${where()}: ${role} ${what} at ${x.toFixed(2)},${z.toFixed(2)} has no floor under him (water, or off an edge)`);
           for (const [other, p] of Object.entries(at.pos)) {
             if (other === role || !p || moving.includes(other)) continue;
             if (Math.hypot(p[0] - x, p[1] - z) < APART) report(`${where()}: ${role} ${what} at ${x.toFixed(2)},${z.toFixed(2)} is inside ${other} (${p.map((v) => v.toFixed(2))})`);
@@ -130,24 +133,27 @@ export function audit({ log = console.log } = {}) {
   const g = gridOf('town');
   const spots = new Map();
   for (const [l, n, r, s] of land) for (let x = l; x <= r; x += 0.25) for (let z = n; z <= s; z += 0.25) {
+    if (clear(x, z) && !g.onFloor(x, z)) { const k = `${Math.round(x / 2) * 2},${Math.round(z / 2) * 2} [no floor]`; spots.set(k, (spots.get(k) ?? 0) + 1); }
     const thing = clear(x, z) && g.hit(x, z, BODY);
     if (!thing) continue;
     const k = `${Math.round(x / 2) * 2},${Math.round(z / 2) * 2} [${thing}]`;
     spots.set(k, (spots.get(k) ?? 0) + 1);
   }
-  for (const [k, n] of spots) report(`town: Kenta can walk into something near ${k} (${n} spots)`);
+  for (const [k, n] of spots) report(`town: Kenta can walk into something (or off the ground) near ${k} (${n} spots)`);
   // Every villager where they stand, at every stage of the journey: not in a thing, not in each other.
   for (let age = 0; age <= memories.length; age++) for (let c = 0; c <= crossing.length; c++) for (let mail = 0; mail <= letters.length * 2; mail++) {
     const tasks = activities({ age, crossing: c, mail, training: 0, rivals: 0, ending: '' }).filter((t) => t.person);
     for (const t of tasks) {
       const thing = g.hit(t.x, t.z, BODY);
       if (thing) report(`town: ${t.person} (${t.kind} at ${t.site}) stands inside something [${thing}]`);
+      if (!g.onFloor(t.x, t.z)) report(`town: ${t.person} (${t.kind} at ${t.site}) stands with no floor under him at ${t.x},${t.z}`);
       for (const u of tasks) if (u !== t && Math.hypot(u.x - t.x, u.z - t.z) < APART) report(`town: ${t.person} stands inside ${u.person} at ${t.site}`);
     }
     // The dockhand's round on the quay, and the villagers he passes.
     for (let x = -26.4; x <= 6; x += 0.1) {
       const thing = g.hit(x, 28, BODY);
       if (thing) report(`town: the dockhand (${walkerAt(Math.min(age, 7))}) walks into something at ${x.toFixed(1)},28 [${thing}]`);
+      if (!g.onFloor(x, 28)) report(`town: the dockhand walks off the quay at ${x.toFixed(1)},28`);
       for (const t of tasks) if (Math.hypot(t.x - x, t.z - 28) < APART) report(`town: the dockhand walks through ${t.person} at ${t.site}`);
     }
   }
