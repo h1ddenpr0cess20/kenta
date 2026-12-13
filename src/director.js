@@ -28,6 +28,7 @@
 import { angleTo } from './fighter.js';
 import { MOVES } from './moves.js';
 import { LENS } from 'madness-engine/stage';
+import { APART, route, spot } from './paths.js';
 
 /** Where people stand, by name: [x, z] meters from the middle; the camera's wide shot looks toward −z. */
 export const MARKS = Object.freeze({
@@ -98,6 +99,8 @@ export function createDirector(env) {
   const cast = new Map();
   let scene = null;
   let shot = { kind: 'wide' }, cut = true, token = 0;
+  /** How many walks have been set off (the earlier of two walkers who meet goes first). */
+  let walks = 0;
 
   const view = () => env.placeDef?.()?.view ?? 0;
   const markOf = (spec) => (Array.isArray(spec) ? spec : env.placeDef?.()?.marks?.[spec] ?? MARKS[spec] ?? MARKS.center);
@@ -126,7 +129,11 @@ export function createDirector(env) {
     }
     a.name = (typeof who === 'object' && who.name) || def.name;
     const o = typeof spec === 'object' && !Array.isArray(spec) ? spec : { mark: spec };
-    const [x, z] = o.at ?? markOf(o.mark ?? 'center');
+    // Waiting in the wings: there, but not seen and not in anyone's way, until they come on.
+    a.off = !o.at && inWings(o.mark);
+    a.f.root.visible = !a.off;
+    // Where they were told, or as near it as is free: not inside a thing, not inside someone already there.
+    const [x, z] = o.exact ? (o.at ?? markOf(o.mark ?? 'center')) : clearSpot(o.at ?? markOf(o.mark ?? 'center'), role);
     a.f.place(x, z, o.yaw ?? 0);
     a.face = o.face ?? null;
     a.walk = null;
@@ -135,6 +142,13 @@ export function createDirector(env) {
     if (o.since) a.f.since = o.since;
     return a;
   }
+
+  /** Where everyone but `role` stands (or is headed). */
+  const othersThan = (role) => [...cast.values()].filter((o) => o.role !== role && !o.off).flatMap((o) => (o.walk?.to ? [[o.f.x, o.f.z], o.walk.to] : [[o.f.x, o.f.z]]));
+  /** The nearest place to `p` free to stand, for `role`. */
+  const clearSpot = (p, role) => (scene ? spot(scene.place, p[0], p[1], othersThan(role)) : p);
+  /** Where everyone but `role` stands still now (those walking get out of the way on their own). */
+  const standing = (role) => [...cast.values()].filter((o) => o.role !== role && !o.off && (!o.walk || o.walk.waited > 0)).map((o) => [o.f.x, o.f.z]);
 
   /** Where `a` should face: who or what it was told, or else the middle of everyone else (the camera, alone). */
   function facing(a) {
@@ -151,15 +165,33 @@ export function createDirector(env) {
     return Math.atan2(to[0] - a.f.x, to[1] - a.f.z);
   }
 
-  function goTo(role, spec, run = false) {
+  /**
+   * Walks `role` to mark `spec` (or as near it as is free), round whatever and whoever is in the way. `from`: they
+   * come on from that mark (out of the wings) once `delay` seconds have gone, the way out found then.
+   */
+  function goTo(role, spec, run = false, delay = 0, from = null) {
     const a = cast.get(role);
     if (!a) return Promise.resolve();
-    const to = markOf(spec);
     return new Promise((done) => {
-      a.walk = { to, speed: run ? RUN : WALK, done };
-      a.f.perform({ clip: run ? 'run' : 'walk', speed: run ? 1.2 : 1 });
+      a.walk = { points: null, to: null, spec, from, speed: run ? RUN : WALK, done, run, waited: 0, replan: 0, delay, order: ++walks };
+      if (!delay) setOff(a);
     });
   }
+  /** `a` sets off on its walk: on the stage at its `from` mark if it comes on, and its way found. */
+  function setOff(a) {
+    const w = a.walk;
+    if (w.from) {
+      const [x, z] = clearSpot(markOf(w.from), a.role);
+      a.f.place(x, z, a.f.yaw);
+      a.off = false;
+      a.f.root.visible = true;
+    }
+    w.to = clearSpot(markOf(w.spec), a.role);
+    w.points = scene ? route(scene.place, [a.f.x, a.f.z], w.to, standing(a.role)) : [w.to];
+    a.f.perform({ clip: w.run ? 'run' : 'walk', speed: w.run ? 1.2 : 1 });
+  }
+  /** Whether mark `spec` is one of the ways on and off (the wings): whoever waits there is not seen. */
+  const inWings = (spec) => typeof spec === 'string' && spec.startsWith('enter-');
 
   // ———————————————————————————————————————— the camera
 
@@ -271,14 +303,15 @@ export function createDirector(env) {
       return;
     }
     if (b.walk || b.enter) {
-      const moves = [];
+      const moves = [], fromSame = new Map();
       for (const [role, spec] of Object.entries(b.enter ?? {})) {
         const [from, to] = spec;
-        const a = cast.get(role) ?? seat(role, scene.cast[role], from);
-        const [x, z] = markOf(from);
-        a.f.place(x, z, a.f.yaw);
-        a.off = false;
-        moves.push(goTo(role, to, b.run));
+        // Through the same door one after another, not shoulder to shoulder.
+        const k = fromSame.get(String(from)) ?? 0;
+        fromSame.set(String(from), k + 1);
+        cast.get(role) ?? seat(role, scene.cast[role], from);
+        // (Each comes on when they set off, the next a step behind: out of the wings, not inside anyone.)
+        moves.push(goTo(role, to, b.run, k * (b.run ? 0.45 : 0.9), from));
       }
       for (const [role, spec] of Object.entries(b.walk ?? {})) moves.push(goTo(role, spec, b.run));
       if (b.camera !== false) shoot({ kind: 'wide' }, false);
@@ -346,7 +379,9 @@ export function createDirector(env) {
       let ang = Math.atan2(a.f.x, a.f.z);
       if (Math.hypot(a.f.x, a.f.z) < 0.3) ang = Math.PI;
       const r = ring + 1.3;
-      a.f.place(Math.sin(ang) * r, Math.cos(ang) * r, ang + Math.PI);
+      a.walk = null;
+      const [x, z] = clearSpot([Math.sin(ang) * r, Math.cos(ang) * r], a.role);
+      a.f.place(x, z, ang + Math.PI);
       a.face = [0, 0];
       a.walk = null;
       if (!['seiza', 'sit'].includes(a.base)) { a.base = 'idle'; a.f.perform(ACTS.idle); }
@@ -362,7 +397,7 @@ export function createDirector(env) {
     // Everyone back as they were left: the loser on the floor (or their knees), the winner standing.
     const after = (role, who, s) => {
       const act = ['ko', 'fallen', 'down'].includes(s.state) ? 'lie' : s.state === 'kneel' ? 'kneel' : 'idle';
-      const a = seat(role, who, { at: [s.x, s.z], yaw: s.yaw, act, since: 9 });
+      const a = seat(role, who, { at: [s.x, s.z], yaw: s.yaw, act, since: 9, exact: true });
       a.f.yaw = s.yaw;
       return a;
     };
@@ -399,15 +434,52 @@ export function createDirector(env) {
       for (const a of cast.values()) {
         const f = a.f;
         if (a.walk) {
-          const [x, z] = a.walk.to, dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz);
-          const step = a.walk.speed * dt;
-          if (d <= step) {
+          const w = a.walk;
+          if (w.delay > 0) {
+            if ((w.delay -= dt) <= 0) setOff(a);
+            f.since += dt; f.pose(dt);
+            continue;
+          }
+          const [x, z] = w.points[0], dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz);
+          const step = w.speed * dt;
+          // Two walking who come close, side by side or head on: the one who set off later waits.
+          const crowding = [...cast.values()].find((o) => o !== a && !o.off && o.walk && !(o.walk.delay > 0) && o.walk.waited === 0
+            && o.walk.order < w.order && Math.hypot(o.f.x - f.x, o.f.z - f.z) < APART + 0.1
+            && (o.f.x - f.x) * dx + (o.f.z - f.z) * dz > -0.3 * Math.hypot(o.f.x - f.x, o.f.z - f.z) * d);
+          // Someone in the way, a step ahead. Walking on: wait for them to pass. Standing there, or waiting for us
+          // (they came after the way was found): walk round them.
+          const ahead = [...cast.values()].find((o) => o !== a && !o.off && Math.hypot(o.f.x - f.x, o.f.z - f.z) < APART - 0.05
+            && (o.f.x - f.x) * dx + (o.f.z - f.z) * dz > 0);
+          const still = ahead && (!ahead.walk || ahead.walk.waited > 0);
+          const hold = () => { if (w.waited === 0) f.perform(actOf('idle')); w.waited += dt; };
+          if (crowding && !ahead && w.waited < 3) {
+            if (w.waited === 0) f.perform(actOf('idle'));
+            w.waited += dt;
+          } else if (ahead && Math.hypot(w.to[0] - ahead.f.x, w.to[1] - ahead.f.z) < APART + 0.1) {
+            // Someone got to where they were going first: stop a step short of them.
+            const done = w.done;
+            a.walk = null;
+            f.perform(actOf(a.base));
+            done();
+          } else if (ahead && !still && w.waited < 3) hold();
+          else if (ahead) {
+            if ((w.replan -= dt) > 0) hold();
+            else {
+              w.points = route(scene.place, [f.x, f.z], w.to, standing(a.role));
+              w.replan = 0.5;
+              hold();
+            }
+          } else if (d <= step && w.points.length > 1) {
             f.x = x; f.z = z;
-            const done = a.walk.done;
+            w.points.shift();
+          } else if (d <= step) {
+            f.x = x; f.z = z;
+            const done = w.done;
             a.walk = null;
             f.perform(actOf(a.base));
             done();
           } else {
+            if (w.waited > 0) { w.waited = 0; f.perform({ clip: w.run ? 'run' : 'walk', speed: w.run ? 1.2 : 1 }); }
             f.x += (dx / d) * step; f.z += (dz / d) * step;
             f.yaw += angleTo(f.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-10 * dt));
           }

@@ -192,6 +192,9 @@ export function returnTrips(state) {
 // Keep their other duties with the previous villager until they are free.
 export const walkerAt = (index) => (index < 5 ? 'sakuma' : 'okabe');
 
+/** Where the second villager at a shared site stands, from the first: clear of the walk's rail and the shop's cherry tree. */
+const SECOND = { light: [0, -5], shop: [-4, 0] };
+
 export function activities(state) {
   const i = Math.min(state.age, memories.length - 1),
     story = memories[i];
@@ -200,7 +203,7 @@ export function activities(state) {
     const [x, z, name] = sites[site];
     // Separate villagers when their errands share a street.
     const shared = tasks.some((t) => t.site === site);
-    const [dx, dz] = shared ? (site === 'light' ? [0, -5] : [4, 0]) : [0, 0];
+    const [dx, dz] = shared ? (SECOND[site] ?? [4, 0]) : [0, 0];
     tasks.push({ kind, site, label, person, x: x + dx, z: z + dz, name });
   }
   if (state.age < memories.length) add('story', story.site, story.title, story.foe);

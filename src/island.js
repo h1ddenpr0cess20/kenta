@@ -1,3 +1,5 @@
+import { TOWN_SOLIDS } from './collision.data.js';
+
 // Metres from the crossroads. North is -z. The same footprints drive the map,
 // movement, camera clearance and building placement.
 export const houses = [
@@ -163,11 +165,19 @@ export const blocks = [
   ...trees.map(([x, z]) => [x, z, 0.6, 0.6]),
   ...posts.map(([x, z]) => [x, z, 0.45, 0.45]),
 ];
-export function clear(x, z, margin = 0.36) {
+/** Whether (x, z) is on land and clear of the listed footprints (houses, stalls, trunks, posts), by `margin`. */
+export function clearOfListed(x, z, margin = 0.36) {
   return (
     land.some(([l, n, r, s]) => x >= l && x <= r && z >= n && z <= s) &&
     !blocks.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)
   );
+}
+/**
+ * Whether Kenta can stand at (x, z): on land, clear of the listed footprints, and clear of everything else the
+ * town really builds at body height there (a tree's low branches, a bridge's rail: src/collision.data.js).
+ */
+export function clear(x, z, margin = 0.36) {
+  return clearOfListed(x, z, margin) && !TOWN_SOLIDS.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin);
 }
 
 // Short steps prevent tunnelling at low frame rates. Slide along blocked axes.

@@ -139,6 +139,8 @@ export const PLACES = Object.freeze([
   {
     id: 'dojo', name: 'Kinjo Dojo', blurb: 'Seventy years of bare feet on the same boards.',
     ring: 4.2, music: 'dojo', film: FILMS.memory, weather: null, fog: null,
+    // On and off through its doors (DOJO_DOOR).
+    marks: { 'enter-left': [-8.3, 0.9], 'enter-right': [8.3, 0.9], 'enter-front': [-1.75, 7.4] },
     mood: mood({ hemi: ['#ffe8cc', '#5a4030', 1.25], key: ['#fff0d8', 1.5], sky: { sky: ['#5a8ac8', '#8ab0d8', '#c8d8e0', '#f0d8b0', '#f8c890'], horizon: 'hills' }, room: { colors: ['#f0d8a8', '#c89860', '#fff0d0'], ceiling: '#3a2818' } }),
     sun: [0.75, 0.62, 0.22],
     make: dojo,
@@ -146,6 +148,8 @@ export const PLACES = Object.freeze([
   {
     id: 'hall', name: 'Naha Budokan', blurb: 'The All-Okinawa Championship. Two thousand people and one mat.',
     ring: 4.6, music: 'hall', film: FILMS.hall, weather: null, fog: null,
+    // On and off through the aisles in the stands.
+    marks: { 'enter-left': [-13.6, 0.6], 'enter-right': [13.6, 0.6] },
     mood: mood({ hemi: ['#d8e0ff', '#3a3a48', 1.05], key: ['#ffffff', 1.9], sky: { sky: ['#0a0a12', '#121220', '#1a1a2a', '#222234', '#2a2a3a'] }, room: { colors: ['#ffffff', '#c83a3a', '#3a64b0'], ceiling: '#101018' } }),
     sun: [0.18, 1, 0.32],
     make: hall,
@@ -413,12 +417,21 @@ function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
 
 // ———————————————————————————————————————————————— 2. the dojo
 
+/** Where along the dojo's side walls its doors are. */
+/**
+ * The dojo's doors: in the side walls at `z` (between a post and the makiwara), and in the front at `x` (between two
+ * posts). (A wall's door is placed along it as seen from inside: the left wall runs toward -z, the front toward -x.)
+ */
+const DOJO_DOOR = Object.freeze({ z: 0.9, x: -1.75 });
+
 function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   const W = 14, D = 12, H = 4.4;
   add(plane(GFX, floorMaterial(GFX, 'planks', { repeat: 7, color: '#d8b888', roughness: 0.55 }), W, D));
   const timberWall = wallMaterial(GFX, 'timber', { repeat: [4, 1], color: '#c8a880' });
   const shojiWall = wallMaterial(GFX, 'shoji', { repeat: [7, 1], color: '#fff4e0', emissive: new GFX.Color('#ffe0b0'), emissiveIntensity: 0.32 });
-  add(room(GFX, { w: W, d: D, h: H, materials: [timberWall, shojiWall, shojiWall, timberWall], ceiling: floorMaterial(GFX, 'planks', { repeat: 5, color: '#6a4a30' }) }));
+  // Doors in the side walls (between the makiwara on the left) and the front: where the story's people come and go.
+  add(room(GFX, { w: W, d: D, h: H, materials: [timberWall, shojiWall, shojiWall, timberWall], ceiling: floorMaterial(GFX, 'planks', { repeat: 5, color: '#6a4a30' }),
+    doors: { left: [{ at: -DOJO_DOOR.z, width: 1.1, height: 2.2 }], right: [{ at: DOJO_DOOR.z, width: 1.1, height: 2.2 }], front: [{ at: -DOJO_DOOR.x, width: 1.3, height: 2.2 }] } }));
   // The ceiling's beams and the posts along the walls.
   for (let z = -D / 2 + 1; z < D / 2; z += 2) flat.box([0, H - 0.18, z], [W, 0.26, 0.2], '#4a3220');
   for (const x of [-W / 2 + 0.12, W / 2 - 0.12]) for (let z = -D / 2 + 0.12; z <= D / 2; z += D / 3 - 0.08) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');
@@ -468,6 +481,9 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
 
 // ———————————————————————————————————————————————— 3. the tournament hall
 
+/** The aisle through the hall's left and right stands: about z, and half as wide. */
+const HALL_AISLE = Object.freeze({ z: 0.6, half: 0.9 });
+
 function hall({ GFX, kit, flat, add, lamp }) {
   const W = 38, H = 13;
   add(plane(GFX, woodMaterial(GFX, 'maple', 'lacquered', { repeat: 10 }), W, W));
@@ -482,21 +498,33 @@ function hall({ GFX, kit, flat, add, lamp }) {
   // The stands, four banks of five steps, meeting at the corners, the people sat along the front of each step
   // with their feet on the one below, and the barrier round the floor in front of them. Each bank's seats stop
   // short of the corner, where the next bank's begin.
+  // The fighters come on from the left and the right through an aisle in the stands, a tunnel under them and a gap
+  // in the barrier (the director's 'enter-left' and 'enter-right'), never out of the crowd.
   const r = rng(19), seats = [];
   for (let side = 0; side < 4; side++) {
     const yaw = (side * Math.PI) / 2, c = Math.cos(yaw), s = Math.sin(yaw);
     const at = (along, out, y) => [along * c + out * s, y, -along * s + out * c];
+    // Where along this bank the aisle is (the left and right banks), if it has one.
+    const aisle = side % 2 ? (side === 1 ? -HALL_AISLE.z : HALL_AISLE.z) : null;
+    const spans = (end) => (aisle === null ? [[-end, end]] : [[-end, aisle - HALL_AISLE.half], [aisle + HALL_AISLE.half, end]]);
     for (let tier = 0; tier < 5; tier++) {
       const out = 9.6 + tier * 0.9, y = tier * 0.5;
-      kit.box(at(0, out, y / 2 + 0.25), [2 * (out + 0.45), y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
+      for (const [a, b] of spans(out + 0.45)) kit.box(at((a + b) / 2, out, y / 2 + 0.25), [b - a, y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
       const reach = out - 0.75, n = Math.floor((2 * reach) / 0.64);
       for (let k = 0; k <= n; k++) {
         if (r() < 0.1) continue;
-        const [x, yy, z] = at(-reach + (k * 2 * reach) / n + (r() - 0.5) * 0.08, out - 0.22, y + 0.5);
+        const along = -reach + (k * 2 * reach) / n + (r() - 0.5) * 0.08;
+        if (aisle !== null && Math.abs(along - aisle) < HALL_AISLE.half + 0.3) continue;
+        const [x, yy, z] = at(along, out - 0.22, y + 0.5);
         seats.push({ x, y: yy, z, yaw: yaw + Math.PI, bank: side });
       }
     }
-    flat.box(at(0, 8.6, 0.5), [2 * 8.66, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
+    for (const [a, b] of spans(8.66)) flat.box(at((a + b) / 2, 8.6, 0.5), [b - a, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
+    if (aisle !== null) {
+      // The tunnel's mouth: a lintel over the aisle at the back of the stands, dark inside.
+      kit.box(at(aisle, 13.9, 3.1), [2 * HALL_AISLE.half + 0.3, 0.5, 0.4], '#2a2a30', { rot: [0, yaw, 0] });
+      kit.box(at(aisle, 14.2, 1.4), [2 * HALL_AISLE.half, 2.8, 0.1], '#0c0c10', { rot: [0, yaw, 0] });
+    }
   }
   add(createCrowd(GFX, seats, { seed: 19 }));
   // The banners, the scoreboard, the judges' table with its flags.

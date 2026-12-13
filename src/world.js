@@ -241,21 +241,64 @@ export function plane(GFX, material, w, d, { x = 0, y = 0, z = 0, yaw = 0, uprig
  * straight through it. `w` by `d`, `h` tall, centered on the origin; `materials` for the walls
  * [back (−z), right (+x), front (+z), left (−x)], and `ceiling`.
  */
-export function room(GFX, { w, d, h, materials, ceiling = null }) {
+/**
+ * A room `w` by `d`, `h` high: four walls (back, right, front, left: `materials` in that order), a ceiling if given.
+ * `doors`: { back | right | front | left: [{ at, width, height }] }, openings in that wall (`at` along it from its
+ * middle, to the right as you face it from inside), each with a frame round it and a dark way out behind it.
+ */
+export function room(GFX, { w, d, h, materials, ceiling = null, doors = {} }) {
   const group = new GFX.Group();
   group.name = 'room';
   const walls = [
-    { at: [0, h / 2, -d / 2], yaw: 0, len: w },
-    { at: [w / 2, h / 2, 0], yaw: -Math.PI / 2, len: d },
-    { at: [0, h / 2, d / 2], yaw: Math.PI, len: w },
-    { at: [-w / 2, h / 2, 0], yaw: Math.PI / 2, len: d },
+    { name: 'back', at: [0, h / 2, -d / 2], yaw: 0, len: w },
+    { name: 'right', at: [w / 2, h / 2, 0], yaw: -Math.PI / 2, len: d },
+    { name: 'front', at: [0, h / 2, d / 2], yaw: Math.PI, len: w },
+    { name: 'left', at: [-w / 2, h / 2, 0], yaw: Math.PI / 2, len: d },
   ];
+  const frame = new GFX.MeshStandardMaterial({ name: 'door frame', color: new GFX.Color('#4a3020'), roughness: 0.8 });
+  const dark = new GFX.MeshBasicMaterial({ name: 'doorway', color: new GFX.Color('#0b0906') });
   walls.forEach((wl, i) => {
-    const mesh = new GFX.Mesh(new GFX.PlaneGeometry(wl.len, h), materials[i]);
-    mesh.position.set(...wl.at);
-    mesh.rotation.y = wl.yaw;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    const holes = (doors[wl.name] ?? []).map((o) => ({ x0: o.at - o.width / 2, x1: o.at + o.width / 2, top: o.height ?? 2.2 })).sort((a, b) => a.x0 - b.x0);
+    // The wall in pieces round its doors, each piece's texture where it would be on the whole wall.
+    const piece = (x0, x1, y0, y1) => {
+      if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return;
+      const g = new GFX.PlaneGeometry(x1 - x0, y1 - y0), uv = g.attributes.uv.array, pos = g.attributes.position.array;
+      for (let k = 0; k < uv.length / 2; k++) {
+        uv[2 * k] = (pos[3 * k] + (x0 + x1) / 2 + wl.len / 2) / wl.len;
+        uv[2 * k + 1] = (pos[3 * k + 1] + (y0 + y1) / 2) / h;
+      }
+      const mesh = new GFX.Mesh(g, materials[i]);
+      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2 - h / 2, 0);
+      mesh.receiveShadow = true;
+      return mesh;
+    };
+    const wall = new GFX.Group();
+    wall.position.set(...wl.at);
+    wall.rotation.y = wl.yaw;
+    let x = -wl.len / 2;
+    for (const o of holes) {
+      for (const m of [piece(x, o.x0, 0, h), piece(o.x0, o.x1, o.top, h)]) if (m) wall.add(m);
+      // The frame (two posts and a lintel, standing proud of the wall) and the dark passage beyond.
+      for (const [bx, by, bw, bh] of [[o.x0 - 0.06, o.top / 2, 0.12, o.top], [o.x1 + 0.06, o.top / 2, 0.12, o.top], [(o.x0 + o.x1) / 2, o.top + 0.06, o.x1 - o.x0 + 0.24, 0.12]]) {
+        const post = new GFX.Mesh(new GFX.BoxGeometry(bw, bh, 0.16), frame);
+        post.position.set(bx, by - h / 2, 0);
+        post.castShadow = post.receiveShadow = true;
+        wall.add(post);
+      }
+      const back = new GFX.Mesh(new GFX.PlaneGeometry(o.x1 - o.x0, o.top), dark);
+      back.position.set((o.x0 + o.x1) / 2, o.top / 2 - h / 2, -2.5);
+      wall.add(back);
+      for (const side of [o.x0, o.x1]) {
+        const cheek = new GFX.Mesh(new GFX.PlaneGeometry(2.5, o.top), dark);
+        cheek.position.set(side, o.top / 2 - h / 2, -1.25);
+        cheek.rotation.y = side === o.x0 ? Math.PI / 2 : -Math.PI / 2;
+        wall.add(cheek);
+      }
+      x = o.x1;
+    }
+    const rest = piece(x, wl.len / 2, 0, h);
+    if (rest) wall.add(rest);
+    group.add(wall);
   });
   if (ceiling) {
     const top = new GFX.Mesh(new GFX.PlaneGeometry(w, d), ceiling);
