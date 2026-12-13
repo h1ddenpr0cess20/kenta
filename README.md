@@ -90,6 +90,7 @@ On a touch screen the fight has its buttons, and a tap moves a line on.
 npm test                      # the story's data, the save
 npm run build
 node tools/sim.mjs all 6      # every story fight, computer against computer: how often Kenta wins
+node tools/tally.mjs ren19 4   # one fight in detail: what each side landed, move by move
 node tools/landing.mjs        # does every move everyone owns land
 node tools/places.mjs         # each place built headless: time, meshes, vertices
 ```

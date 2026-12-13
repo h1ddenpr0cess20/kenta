@@ -166,7 +166,7 @@ export const CAST = Object.freeze([
     blurb: 'Ryusei Academy\'s best: trophies since he was nine, a father on the board, and kicks that come from nowhere.',
     kind: 'human', sex: 'male', features: { build: 'athletic', height: 0.2, muscle: 0.3, weight: -0.2, face: 'oval', jaw: 0.1, cheekbones: 0.6, eyeShape: 'almond', noseBridge: 0.1, brows: 'natural' }, hair: 'curtains', beard: null,
     outfit: ['briefs', 'giPants', 'giTop', 'belt'], look: { skin: '#eccaa8', iris: '#2a1e16', hair: '#1a1410', gi: '#1e2a4a', belt: BELT.brown },
-    stance: 'taekwondo', chain: ['jab', 'cross'], heavy: 'spin-kick', kick: 'roundhouse', art: ['jab', 'cross', 'spin-kick'], weapon: 'fists',
+    stance: 'taekwondo', chain: ['oi-zuki', 'gyaku-zuki'], heavy: 'spin-kick', kick: 'roundhouse', art: ['oi-zuki', 'gyaku-zuki', 'spin-kick'], weapon: 'fists',
     health: 92, speed: 1.08, power: 0.9, ai: { press: 0.65, guard: 0.5, side: 0.6 },
   },
   {
@@ -174,8 +174,8 @@ export const CAST = Object.freeze([
     blurb: 'Two-time All-Okinawa champion. He has not forgotten the harbor kid.',
     kind: 'human', sex: 'male', features: { build: 'athletic', height: 0.35, muscle: 0.55, weight: -0.15, face: 'oval', jaw: 0.3, cheekbones: 0.65, eyeShape: 'almond', noseBridge: 0.1, brows: 'natural' }, hair: 'curtains', beard: null,
     outfit: ['briefs', 'giPants', 'giTop', 'belt'], look: { skin: '#eccaa8', iris: '#2a1e16', hair: '#1a1410', gi: '#1e2a4a', belt: BELT.black },
-    stance: 'taekwondo', chain: ['jab', 'cross'], heavy: 'spin-kick', kick: 'roundhouse', art: ['jab', 'cross', 'hook', 'spin-kick'], weapon: 'fists',
-    health: 94, speed: 1.04, power: 0.88, ai: { press: 0.6, guard: 0.6, side: 0.6 },
+    stance: 'taekwondo', chain: ['oi-zuki', 'gyaku-zuki', 'shotei'], heavy: 'spin-kick', kick: 'roundhouse', art: ['oi-zuki', 'gyaku-zuki', 'shotei', 'spin-kick'], weapon: 'fists',
+    health: 98, speed: 1.06, power: 0.94, ai: { press: 0.6, guard: 0.6, side: 0.6 },
   },
   {
     ...talker, id: 'gushiken', name: 'Master Gushiken', title: 'Ryusei Academy', hue: '#b8902a', talks: true,
@@ -213,7 +213,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'stocky', muscle: 0.5, weight: 0.4, face: 'square', jaw: 0.5, eyeShape: 'monolid', scars: 'brow', brows: 'natural' }, hair: 'flatTop', beard: 'goatee',
     outfit: ['briefs', 'tshirt', 'hoodie', 'jeans', 'sneakers'], look: { skin: '#e0b896', iris: '#1c140e', hair: '#141210', shirt: '#e8e2d4', hoodie: '#2a4a2a', denim: '#2a2e3a', shoe: '#141414', sole: '#e8e8e8' },
     stance: 'batter', chain: ['bunt', 'swing'], heavy: 'homer', kick: 'front-kick', art: ['swing', 'bunt', 'homer'], weapon: 'bat', finish: { grip: '#141414', species: 'ash', stain: '#5b3a1e' },
-    health: 118, speed: 0.96, power: 1.18, ai: { press: 0.6, guard: 0.4, side: 0.3 },
+    health: 170, speed: 1.15, power: 1.6, ai: { press: 0.6, guard: 0.55, side: 0.3 },
   },
   {
     id: 'sakuma', name: 'Jun Sakuma', title: 'The Needle', hue: '#c83a8a',
@@ -221,7 +221,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'slim', muscle: 0.35, height: -0.1, face: 'long', jaw: 0.2, cheekbones: 0.7, eyeShape: 'hooded', scars: 'cheek', brows: 'natural' }, hair: 'slickBack', beard: null,
     outfit: ['briefs', 'dressShirt', 'trousers', 'dressBelt', 'dressShoes'], look: { skin: '#eac8aa', iris: '#1c140e', hair: '#0e0b09', poplin: '#16161a', wool: '#2a1a2a', beltLeather: '#141012', dressShoe: '#0e0c0c' },
     stance: 'fencing', chain: ['slash', 'thrust', 'slash'], heavy: 'lunge', kick: 'side-kick', art: ['thrust', 'slash', 'lunge'], weapon: 'knife',
-    health: 110, speed: 1.16, power: 1.2, ai: { press: 0.75, guard: 0.35, side: 0.75 },
+    health: 165, speed: 1.16, power: 1.45, ai: { press: 0.75, guard: 0.35, side: 0.75 },
   },
   {
     id: 'saeki', name: 'Mamoru Saeki', title: 'The Cut', hue: '#a8a8c8',
@@ -229,7 +229,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'athletic', muscle: 0.5, height: 0.3, face: 'long', jaw: 0.6, chin: 0.4, cheekbones: 0.7, eyeShape: 'monolid', eyeTilt: 0.25, noseBridge: -0.2, mouthShape: 'thin', brows: 'natural' }, hair: 'ponytail', beard: null,
     outfit: ['briefs', 'dressShirt', 'giPants', 'belt'], look: { skin: '#eccaa8', iris: '#100c0a', hair: '#0a0908', poplin: '#0e0e12', gi: '#16181e', belt: '#16181e' },
     stance: 'kendo', chain: ['slash', 'thrust', 'men'], heavy: 'chop', kick: 'front-kick', art: ['men', 'slash', 'whirl'], weapon: 'katana', finish: { blade: 'steel', hilt: 'iron', grip: '#16181e' },
-    health: 120, speed: 1.06, power: 1.16, ai: { press: 0.6, guard: 0.65, side: 0.45 },
+    health: 130, speed: 1.06, power: 1.16, ai: { press: 0.6, guard: 0.65, side: 0.45 },
   },
   // ———————————————— the mountain
   {
@@ -238,7 +238,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'slim', muscle: 0.4, weight: -0.3, age: 1, height: -0.4, face: 'long', jaw: 0.1, cheekbones: 0.7, eyeShape: 'monolid', eyeTilt: 0.35, noseBridge: -0.5, noseShape: 'broad', mouthShape: 'thin', brows: 'natural' }, hair: 'balding', beard: 'long',
     outfit: ['briefs', 'giPants', 'giTop', 'belt'], look: { skin: '#cc9a72', iris: '#2a1e16', hair: '#e8e4dc', gi: '#8a8270', belt: '#2a2622' },
     stance: 'karate', chain: ['shotei', 'oi-zuki', 'shotei'], heavy: 'knife-hand', kick: 'roundhouse', art: ['shotei', 'oi-zuki', 'gyaku-zuki', 'knife-hand'], weapon: 'fists',
-    health: 155, speed: 1.12, power: 1.22, ai: { press: 0.5, guard: 0.85, side: 0.7 },
+    health: 155, speed: 1.12, power: 1.22, ai: { press: 0.6, guard: 0.6, side: 0.7 },
   },
   // ———————————————— the return
   {
@@ -288,7 +288,7 @@ export const CAST = Object.freeze([
     kind: 'human', sex: 'male', features: { build: 'athletic', muscle: 0.4, height: 0.25, age: 0.9, face: 'long', jaw: 0.5, chin: 0.4, cheekbones: 0.75, eyeShape: 'monolid', eyeTilt: 0.25, noseBridge: -0.2, mouthShape: 'thin', brows: 'natural' }, hair: 'ponytail', beard: 'long',
     outfit: ['briefs', 'dressShirt', 'giPants', 'belt'], look: { skin: '#e4c2a2', iris: '#100c0a', hair: '#c8c4bc', poplin: '#e8e4dc', gi: '#16181e', belt: '#16181e' },
     stance: 'iai', chain: ['sweep', 'slash', 'men'], heavy: 'chop', kick: 'front-kick', art: ['slash', 'rising', 'men', 'whirl'], weapon: 'katana', finish: { blade: 'steel', hilt: 'iron', grip: '#16181e' },
-    health: 175, speed: 1.12, power: 1.34, ai: { press: 0.6, guard: 0.75, side: 0.55 },
+    health: 215, speed: 1.12, power: 1.55, ai: { press: 0.6, guard: 0.75, side: 0.55 },
   },
 ]);
 
