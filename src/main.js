@@ -5,7 +5,8 @@
  *     npm install && npm run dev
  *
  * `?renderer=webgl` forces WebGL 2; `?lowres` draws at one pixel per CSS pixel; `?chapter=<id>` starts the
- * story there, past the menus (for a look at one chapter).
+ * story there, past the menus (for a look at one chapter); `?speed=<n>` runs the game n times as fast (for
+ * playing the story through in a test).
  */
 import * as GFX from 'madness-engine/gfx';
 import { createStage } from 'madness-engine/stage';
@@ -36,6 +37,7 @@ const menuRoot = document.getElementById('menu');
 const forging = document.getElementById('forging');
 const meter = document.getElementById('meter');
 const touch = matchMedia?.('(pointer: coarse)').matches ?? false;
+const SPEED = Math.min(8, Math.max(0.25, Number(params.get('speed')) || 1));
 
 const save = loadSave(CHAPTERS);
 let stage;
@@ -753,7 +755,7 @@ else { preview.title(); open(S.titleScreen(game)); sound.music(MENU_MUSIC); }
     due = Math.max(due + 1000 / 60, now - 1000 / 60);
     const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    frame(dt);
+    frame(dt * SPEED);
     stage.look();
     stage.render();
   });
