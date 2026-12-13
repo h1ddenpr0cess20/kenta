@@ -14,7 +14,7 @@
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
-    "madness-engine": "github:h1ddenpr0cess20/madness-engine#4ad84d9df5133dfa187ecfb47c552d74d0504924"
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#673518e29d7574e54c7c9d2aed67b6997f562b35"
   },
   "devDependencies": {
     "vite": "^7.1.0"
