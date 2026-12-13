@@ -13,7 +13,7 @@ import { createStage } from 'madness-engine/stage';
 import { padLabel } from 'madness-engine/gamepad';
 
 import { FIGHT_VIEW, createFightCamera } from './camera.js';
-import { explore } from './explore.js';
+import { explore, townPeople } from './explore.js';
 import { TOWN, placeById, buildPlace } from './places.js';
 import { personById, kentaById } from './cast.js';
 import { createBrain } from './ai.js';
@@ -90,9 +90,19 @@ const places = new Map();
 let place = null;
 const builtPlace = (id) => {
   const def = id === 'town' ? TOWN : placeById(id);
-  if (!places.has(def.id)) places.set(def.id, buildPlace(GFX, stage, def, shared));
+  if (!places.has(def.id)) { sound.cover(HELD); places.set(def.id, buildPlace(GFX, stage, def, shared)); }
   return places.get(def.id);
 };
+/**
+ * How long (seconds) a place or a body being made can hold the page up: the music puts that much on ahead first
+ * (sound.cover), so it plays on through it.
+ */
+const HELD = 7;
+/** A body for `def` from the roster, the music covered first if it is one to be made. */
+function bodyFor(def, ...rest) {
+  if (!roster.has(def)) sound.cover(HELD);
+  return roster.fighter(def, ...rest);
+}
 function usePlace(id) {
   const next = builtPlace(id);
   if (place === next) return place;
@@ -105,12 +115,45 @@ function usePlace(id) {
 
 const frames = (n) => new Promise((resolve) => { const step = () => (n-- <= 0 ? resolve() : requestAnimationFrame(step)); step(); });
 
+/**
+ * Draws fighter `f` once, too small to see, where the camera is looking, and takes it away again: its textures
+ * are sent and its shaders compiled now, not on the frame it first steps out.
+ */
+function upload(f) {
+  f.reset(false);
+  f.place(stage.target.x, stage.target.z, 0);
+  f.root.scale.setScalar(1e-3);
+  stage.scene.add(f.root);
+  f.pose(0);
+  stage.look();
+  stage.render();
+  f.root.scale.setScalar(1);
+  stage.scene.remove(f.root);
+}
+
+/**
+ * Builds the body of each of `defs` that has none yet, a frame between each, and draws it once (`upload`). A
+ * first body takes the engine anything from a fifth of a second to a few seconds to make, the whole page held
+ * up meanwhile, so it is made here, behind black and the sign, and never in the middle of a scene, a walk or a
+ * menu. Stops early once `alive()` is false (what wanted them was left).
+ */
+async function ready(defs, alive = () => true) {
+  for (const def of new Set(defs)) {
+    if (!alive()) return;
+    if (!def || roster.built(def)) continue;
+    const f = bodyFor(def);
+    upload(f);
+    roster.release(f);
+    await frames(1);
+  }
+}
+
 // ———————————————————————————————————————————————— what stands behind the menus
 
 /**
  * Kenta at fifty-five in the yard of his dojo, under the title; whoever the cursor is on, in the place they
- * would fight; or a place, empty. A body the roster has not built yet is built a moment after the cursor
- * rests on it, behind the sign, so running along the cards builds none of those it passes.
+ * would fight; or a place, empty. A body the roster has not built yet (or a place not made yet) is built a
+ * moment after the cursor rests on it, behind the sign, so running along the cards builds none of those it passes.
  */
 const preview = (() => {
   let shown = null, pending = null, clock = 0, kind = 'title', strikeIn = 4;
@@ -126,7 +169,7 @@ const preview = (() => {
     pending = { key, def, wait: roster.has(def) ? 0 : 0.3, slow: !roster.has(def), sign: false };
   }
   function make(def) {
-    const f = roster.fighter(def);
+    const f = bodyFor(def);
     f.reset(false);
     f.perform(def.talks ? ACTS.idle : ACTS.stance);
     stage.scene.add(f.root);
@@ -142,7 +185,14 @@ const preview = (() => {
       if (kind === 'title' || !place) usePlace('home');
       want(def ? `person:${def.id}` : 'none', def, 'person');
     },
-    place(id) { usePlace(id); want('none', null, 'place'); },
+    place(id) {
+      if (places.has(id)) { usePlace(id); want('none', null, 'place'); return; }
+      // A place not made yet is made as a body is: a moment after the cursor rests on it, behind the sign.
+      kind = 'place';
+      if (pending?.key === `place:${id}`) return;
+      clear();
+      pending = { key: `place:${id}`, place: id, wait: 0.3, slow: true, sign: false };
+    },
     clear() { pending = null; clear(); forging.classList.remove('on'); },
 
     update(dt) {
@@ -154,7 +204,8 @@ const preview = (() => {
           const p = pending;
           pending = null;
           clear();
-          shown = { key: p.key, fighter: make(p.def) };
+          if (p.place) usePlace(p.place);
+          else shown = { key: p.key, fighter: make(p.def) };
           forging.classList.remove('on');
           dt = 0;
         }
@@ -198,7 +249,10 @@ const preview = (() => {
 // ———————————————————————————————————————————————— screens
 
 let roaming = null;
+/** Counts the ways into town and out of it: a way in that is overtaken while it gets ready goes no further. */
+let townTurn = 0;
 function stopExploring() {
+  townTurn++;
   roaming?.dispose();
   roaming = null;
 }
@@ -207,13 +261,27 @@ function journeyMenu(title, sub, options) {
   panel.el.classList.add('journal-page');
   open(panel);
 }
-function enterTown() {
-  game.home();
+/** Into town: the town and everyone out in it made first, behind black and the sign, then a fade up on Kenta. */
+async function enterTown() {
+  game.home({ music: false });
   preview.clear();
   open(null);
+  const turn = townTurn, alive = () => townTurn === turn;
+  const people = townPeople(save.journey);
+  const making = !places.has('town') || people.some((d) => !roster.built(d));
+  if (making) {
+    talk.black(true);
+    forging.classList.add('on');
+    await frames(2);
+    if (!places.has('town') && alive()) { builtPlace('town'); await frames(1); }
+    await ready(people, alive);
+    forging.classList.remove('on');
+    if (!alive()) return;
+  }
   usePlace('town');
   sound.music('harbor');
   roaming = explore({ stage, roster, input:p1, game, menu:journeyMenu, fight:startFight, stop:stopExploring, project:toScreen });
+  if (making) talk.fade('in', 0.5);
 }
 let screen = null;
 function open(s) {
@@ -243,15 +311,18 @@ const game = {
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
   },
   resetCamera() { cam.reset(); },
-  /** Back to the menus from anywhere: the story stopped, the fight left. */
-  home() {
+  /**
+   * Back to the menus from anywhere: the story stopped, the fight left. With `music` false the music is left as
+   * it is (for a way on that puts on its own, so a piece already playing plays on).
+   */
+  home({ music = true } = {}) {
     stopExploring();
     stopStory();
     leaveFight();
     talk.black(false);
     paused = false;
     sound.intensity(0);
-    sound.music(MENU_MUSIC);
+    if (music) sound.music(MENU_MUSIC);
   },
   title() { game.home(); preview.title(); open(S.titleScreen(game)); },
   mainMenu() { game.home(); preview.title(); open(S.mainMenu(game)); },
@@ -292,10 +363,20 @@ function placesIn(beats, out = new Set()) {
   }
   return out;
 }
-/** Builds what a chapter needs while its title card is up: its places and its people, a frame between each. */
+/**
+ * Builds what a chapter needs before it starts, over black with the sign up: its places, and its people (each
+ * drawn once, `ready`), a frame between each. Nothing is made once the chapter is playing.
+ */
 async function prepare(ch, my) {
-  for (const id of placesIn(ch.beats)) { if (story !== my) return; if (!places.has(id)) { await frames(1); builtPlace(id); } }
-  for (const id of peopleIn(ch.beats)) { if (story !== my) return; const def = personById(id); if (!roster.has(def)) { await frames(1); roster.warm(def); } }
+  const alive = () => story === my;
+  const ids = [...placesIn(ch.beats)].filter((id) => !places.has(id));
+  const people = [...peopleIn(ch.beats)].map(personById);
+  if (!ids.length && people.every((d) => roster.built(d))) return;
+  forging.classList.add('on');
+  await frames(2);
+  for (const id of ids) { if (!alive()) break; builtPlace(id); await frames(1); }
+  await ready(people, alive);
+  forging.classList.remove('on');
 }
 
 /** Of the story's fights that end on the knees, how many he won, and of those how many he let up (this telling). */
@@ -320,7 +401,7 @@ const director = createDirector({
   stage,
   place: (id) => usePlace(id),
   placeDef: () => place?.def,
-  body: (def) => roster.fighter(def),
+  body: (def) => bodyFor(def),
   release: (f) => roster.release(f),
   person(id) {
     const def = personById(id);
@@ -384,7 +465,8 @@ async function playStory(id) {
     my.chapter = ch;
     save.chapter = ch.id;
     writeSave(save);
-    prepare(ch, my);
+    await prepare(ch, my);
+    if (story !== my) return;
     let done;
     try { done = await director.play(ch.beats); } catch (err) {
       // (A beat that breaks: said, and back to the menu, not a story stuck on black.)
@@ -461,11 +543,11 @@ async function startFight(cfg) {
   open(null);
   preview.clear();
   leaveFight();
-  const needsBuild = !roster.has(cfg.you) || !roster.has(cfg.foe) || cfg.you.id === cfg.foe.id;
+  const needsBuild = !places.has(cfg.place) || !roster.has(cfg.you) || !roster.has(cfg.foe) || cfg.you.id === cfg.foe.id;
   hud.show(true);
   if (needsBuild) { forging.classList.add('on'); await frames(3); }
   const p = usePlace(cfg.place);
-  const fighters = [roster.fighter(cfg.you), roster.fighter(cfg.foe)];
+  const fighters = [bodyFor(cfg.you), bodyFor(cfg.foe)];
   forging.classList.remove('on');
   for (const f of fighters) stage.scene.add(f.root);
   const level = DIFFICULTIES[save.settings.difficulty];
@@ -771,15 +853,7 @@ game.applySettings();
     label.textContent = 'Lighting the lanterns…';
     await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
     const f = roster.fighter(kentaById('oshiro'));
-    f.reset(false);
-    f.place(stage.target.x, stage.target.z, 0);
-    f.root.scale.setScalar(1e-3);
-    stage.scene.add(f.root);
-    f.pose(0);
-    stage.look();
-    stage.render();
-    f.root.scale.setScalar(1);
-    stage.scene.remove(f.root);
+    upload(f);
     roster.release(f);
   }
 }

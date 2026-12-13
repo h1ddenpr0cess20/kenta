@@ -16,7 +16,7 @@ import { FLOORS, tiled, stucco, ashlar, rubble, cliff, timber, clapboard, hedge,
 import { foliageTexture } from 'madness-engine/textures/foliage';
 import { woodTexture } from 'madness-engine/textures/wood';
 import { leafy, spruce } from 'madness-engine/flora/trees';
-import { oak, pine, fruitTree, boulder } from 'madness-engine/flora';
+import { oak, fruitTree, boulder } from 'madness-engine/flora';
 import { PROPS } from 'madness-engine/scenery/gear/decor';
 import { RIDES } from 'madness-engine/scenery/gear/rides';
 
@@ -88,9 +88,10 @@ export function createStamps(GFX) {
     // The broad-leaved trees of the subtropical forest, and the cherry: the engine's leafy tree, in leaf cards.
     leafy: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: o.form ?? 'elm' }),
     cherry: (m, o) => leafy(m, { hi: o.hi ?? true, seed: o.seed, form: 'maple', leaf: 'blossomCard' }),
-    spruce: (m, o) => spruce(m, { hi: true, seed: o.seed }),
+    // The conifers: the engine's spruce, a trunk to the top and whorls of drooping boughs set with needle cards.
+    spruce: (m, o) => spruce(m, { hi: o.hi ?? true, seed: o.seed }),
+    pine: (m, o) => spruce(m, { hi: o.hi ?? true, seed: o.seed }),
     oak: (m, o) => oak(m, { hi: o.hi ?? false, seed: o.seed }),
-    pine: (m, o) => pine(m, { hi: o.hi ?? true, seed: o.seed }),
     fruit: (m, o) => fruitTree(m, { hi: true, seed: o.seed, season: o.season ?? 'summer' }),
     boulder: (m, o) => boulder(m, { hi: true, seed: o.seed }),
   };

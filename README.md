@@ -106,6 +106,7 @@ node tools/sim.mjs all 6      # every story fight, computer against computer: ho
 node tools/tally.mjs ren19 4   # one fight in detail: what each side landed, move by move
 node tools/landing.mjs        # does every move everyone owns land
 node tools/places.mjs         # each place built headless: time, meshes, vertices
+node tools/bake-crowd.mjs     # the Budokan crowd, baked from the engine's human (again after the engine pin moves)
 ```
 
-`src/story.js` is the story, written as beats. `src/director.js` plays them on the stage. `src/talk.js` handles the lines, choices, title cards and fades. `src/places.js` builds the places, `src/cast.js` defines Kenta's eight ages and everyone else, `src/match.js` and `src/fighter.js` run the fight, and `src/training.js` runs the board breaking.
+`src/story.js` is the story, written as beats. `src/director.js` plays them on the stage. `src/talk.js` handles the lines, choices, title cards and fades. `src/places.js` builds the places, `src/cast.js` defines Kenta's eight ages and everyone else, `src/match.js` and `src/fighter.js` run the fight, and `src/training.js` runs the board breaking. `src/crowd.js` seats the Budokan crowd: a few people made with the engine's own human, simplified by `tools/bake-crowd.mjs` into `src/crowd.data.js` and drawn as instanced copies.

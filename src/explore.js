@@ -7,6 +7,16 @@ const colors = { story: '#ffbb58', rival: '#ee827b', mail: '#9bdbf7', train: '#8
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (a, b, x) => Math.min(b, Math.max(a, x));
 
+/** Who the dockhand is who walks the quay at `index` (an age): Sakuma, then Okabe. */
+const walkerAt = (index) => (index < 4 ? 'sakuma' : 'okabe');
+
+/** Everyone the town has out at the journey's `state`: Kenta as he is, the people at the markers, the dockhand. */
+export function townPeople(state) {
+  const index = Math.min(state.age, memories.length - 1);
+  const people = [KENTA[index], ...activities(state).filter((t) => t.person).map((t) => personById(t.person)), personById(walkerAt(index))];
+  return [...new Set(people)];
+}
+
 export function explore({ stage, roster, input, game, menu, fight, stop, project }) {
   const state = game.save.journey;
   const index = Math.min(state.age, memories.length - 1);
@@ -237,7 +247,7 @@ export function explore({ stage, roster, input, game, menu, fight, stop, project
       hero.perform({ clip, speed: running ? 1.25 : 1 });
     elapsed += dt;
     if (elapsed > 2 && !walker && state.z > 15) {
-      walker = spawn(personById(index < 4 ? 'sakuma' : 'okabe'), 6, 28, -Math.PI / 2);
+      walker = spawn(personById(walkerAt(index)), 6, 28, -Math.PI / 2);
       walker.perform({ clip: 'walk' });
     }
     if (walker) {

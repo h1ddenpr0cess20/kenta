@@ -36,6 +36,8 @@ export function createSound(settings) {
     /** How hot the fight is, 0..1 (music.js: the parts that wait for it come in). */
     intensity(v) { heat = v; score?.intensity(v); },
     stopMusic() { wanted = null; playing = null; score?.stop(); },
+    /** Puts the next `seconds` of the music on now, to play on through a wait that holds the page up. */
+    cover(seconds = 4) { score?.cover(seconds); },
     setVolume(which, v) { audio.setVolume(which, v); },
     toggleMute() { audio.setMuted(!audio.muted); return audio.muted; },
 

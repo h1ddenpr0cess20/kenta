@@ -14,11 +14,12 @@ import { town } from './town.js';
  *
  * `buildPlace` makes one for a stage: `{ def, group, enter(), leave(), update(dt, time, focus) }`.
  */
-import { createOcean } from 'madness-engine/ocean';
+import { createOcean, SEAS } from 'madness-engine/ocean';
 import { KEY } from 'madness-engine/stage';
 import { paintSky } from 'madness-engine/textures/skies/skyline';
 import { paintRoom } from 'madness-engine/textures/rooms/venue';
 import { WEATHER } from 'madness-engine/effects';
+import { createCrowd } from './crowd.js';
 import {
   createKit, createStamps, prop, boat, floorMaterial, wallMaterial, woodMaterial, plane, room,
   torii, stoneLantern, paperLantern, makiwara, floats, crates,
@@ -185,6 +186,18 @@ export const placeById = (id) => PLACES.find((p) => p.id === id) ?? PLACES[0];
 
 // ———————————————————————————————————————————————— building them
 
+/**
+ * The engine's sea state `name`, its wind turned to blow onshore. Every place by the sea has the water on
+ * its +z side, so the waves (and the swell under them) run in toward -z, their crests along the quay and
+ * the sea wall, a little off square as a sea comes in. The engine's own seas blow toward +x and +z, which
+ * here would carry the waves out from the shore on a slant.
+ */
+export const ONSHORE = -Math.PI / 2 + 0.12;
+const onshore = (name) => {
+  const sea = SEAS[name];
+  return Object.freeze({ ...sea, wind: ONSHORE, swell: sea.swell ? [-0.08, sea.swell[1]] : null });
+};
+
 /** Street lamps, lanterns, neon: each a spot a fixture light can be hung at. */
 const lampAt = (lamps, at, color, { power = 3, reach = 12, flicker = 0.1 } = {}) => {
   lamps.push({ x: at.x ?? at[0], y: at.y ?? at[1], z: at.z ?? at[2], color, power, reach, flicker, phase: lamps.length * 1.7 });
@@ -217,9 +230,10 @@ export function buildPlace(GFX, stage, def, shared = {}) {
       stage.scene.add(group);
       stage.scene.fog = fog;
       if (def.sea) {
-        ocean = shared.ocean ??= createOcean(GFX, { sea: def.sea.sea, sky: def.sea.sky, rings: 140, segments: 192 });
+        const sea = onshore(def.sea.sea);
+        ocean = shared.ocean ??= createOcean(GFX, { sea, sky: def.sea.sky, rings: 140, segments: 192 });
         ocean.group.position.y = def.sea.y;
-        ocean.setSea(def.sea.sea, 0.001);
+        ocean.setSea(sea, 0.001);
         ocean.setSky(def.sea.sky, 0.001);
         ocean.update(0.01);
         stage.scene.add(ocean.group);
@@ -331,16 +345,6 @@ function netPile(kit, x, z, { color = '#3a6a4a' } = {}) {
   kit.sphere([x - 0.35, 0.38, z + 0.2], 0.12, ORANGE, { finish: 'shiny' });
 }
 
-/** A seated crowd figure: a torso and a head, in a shirt of its own color. */
-function spectator(kit, x, y, z, yaw, r) {
-  const shirts = ['#c83a3a', '#e8e0d0', '#3a5a9a', '#2a2a2a', '#d8a030', '#4a8a5a', '#8a5aa8', '#e87a3a', '#f0f0f0', '#5a6a7a'];
-  const skins = ['#e8c4a0', '#d8a880', '#c89870', '#f0d0b0', '#b88860'];
-  const hair = ['#141210', '#2a1a10', '#3a3a3a', '#8a8a88'];
-  kit.box([x, y + 0.32, z], [0.42, 0.52, 0.28], shirts[Math.floor(r() * shirts.length)], { rot: [0, yaw, 0] });
-  kit.sphere([x, y + 0.7, z], 0.12, skins[Math.floor(r() * skins.length)], { segments: 6 });
-  kit.box([x, y + 0.8, z], [0.23, 0.08, 0.23], hair[Math.floor(r() * hair.length)], { rot: [0, yaw, 0] });
-}
-
 // ———————————————————————————————————————————————— 1. the harbor
 
 function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
@@ -407,7 +411,6 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   for (let z = -D / 2 + 1; z < D / 2; z += 2) flat.box([0, H - 0.18, z], [W, 0.26, 0.2], '#4a3220');
   for (const x of [-W / 2 + 0.12, W / 2 - 0.12]) for (let z = -D / 2 + 0.12; z <= D / 2; z += D / 3 - 0.08) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');
   for (const z of [-D / 2 + 0.12, D / 2 - 0.12]) for (const x of [-W / 4, 0, W / 4]) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');
-  kit.box([0, 0.06, 0], [W, 0.12, 0.08], '#5a3a22');
 
   // The kamiza, the place of honor on the back wall: the shelf and its little shrine, the scroll, the founder's portrait.
   const back = -D / 2 + 0.05;
@@ -464,22 +467,26 @@ function hall({ GFX, kit, flat, add, lamp }) {
   // The roof's trusses.
   for (let x = -W / 2 + 3; x < W / 2; x += 6) flat.box([x, H - 0.5, 0], [0.4, 0.8, W], '#2a2a30');
 
-  // The stands, four banks of them, full.
-  const r = rng(19);
+  // The stands, four banks of five steps, meeting at the corners, the people sat along the front of each step
+  // with their feet on the one below, and the barrier round the floor in front of them. Each bank's seats stop
+  // short of the corner, where the next bank's begin.
+  const r = rng(19), seats = [];
   for (let side = 0; side < 4; side++) {
     const yaw = (side * Math.PI) / 2, c = Math.cos(yaw), s = Math.sin(yaw);
     const at = (along, out, y) => [along * c + out * s, y, -along * s + out * c];
     for (let tier = 0; tier < 5; tier++) {
       const out = 9.6 + tier * 0.9, y = tier * 0.5;
-      kit.box(at(0, out, y / 2 + 0.25), [26, y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
-      for (let along = -12; along <= 12; along += 0.7) {
-        if (r() < 0.12) continue;
-        const [x, yy, z] = at(along + (r() - 0.5) * 0.1, out + 0.1, y + 0.5);
-        spectator(flat, x, yy, z, yaw + Math.PI, r);
+      kit.box(at(0, out, y / 2 + 0.25), [2 * (out + 0.45), y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
+      const reach = out - 0.75, n = Math.floor((2 * reach) / 0.64);
+      for (let k = 0; k <= n; k++) {
+        if (r() < 0.1) continue;
+        const [x, yy, z] = at(-reach + (k * 2 * reach) / n + (r() - 0.5) * 0.08, out - 0.22, y + 0.5);
+        seats.push({ x, y: yy, z, yaw: yaw + Math.PI, bank: side });
       }
     }
-    flat.box(at(0, 9.1, 0.5), [26, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
+    flat.box(at(0, 8.6, 0.5), [2 * 8.66, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
   }
+  add(createCrowd(GFX, seats, { seed: 19 }));
   // The banners, the scoreboard, the judges' table with its flags.
   add(sign(GFX, ['全沖縄空手道選手権大会'], 16, 1.8, [0, 9.6, -W / 2 + 0.08], { w: 1600, h: 180, vertical: false, paper: '#f4efe4', ink: '#a81a1a', border: '#a81a1a' }));
   add(sign(GFX, ['ALL-OKINAWA KARATE CHAMPIONSHIP  1989'], 12, 1, [0, 9.6, W / 2 - 0.08], { yaw: Math.PI, w: 1200, h: 100, vertical: false, paper: '#14141c', ink: '#f0d060', font: 'bold "Arial Narrow",Arial,sans-serif' }));
