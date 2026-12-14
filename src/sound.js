@@ -1,5 +1,5 @@
 /**
- * Synthesized effects, the effects bus shared with recorded speech, and the music: the game's own
+ * Every sound in the game, made on the spot (the engine's audio.js: no samples), and the music: the game's own
  * score (music.js), a piece for each place and mood of the story, that grows as a fight heats up.
  */
 import { createAudio } from 'madness-engine/audio';

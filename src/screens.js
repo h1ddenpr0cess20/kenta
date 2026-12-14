@@ -218,7 +218,6 @@ export function optionsScreen(game, { onBack }) {
     { label: 'Text Speed', value: () => `<b>${s.text[0].toUpperCase()}${s.text.slice(1)}</b>`, left: () => { s.text = cycle(texts, s.text, -1); set(); }, right: () => { s.text = cycle(texts, s.text, 1); set(); } },
     { label: 'Music', value: () => pct(s.music), left: () => step('music', -0.1), right: () => step('music', 0.1) },
     { label: 'Effects', value: () => pct(s.sfx), left: () => step('sfx', -0.1), right: () => step('sfx', 0.1) },
-    { label: 'Story Voices', value: () => s.voices ? 'Spoken' : 'Blips', left: flip('voices'), right: flip('voices') },
     { label: 'Screen Shake', value: () => `<b>${s.shake ? 'On' : 'Off'}</b>`, left: flip('shake'), right: flip('shake') },
     { label: 'Graphics', value: () => `<b>${GRAPHICS[s.graphics].name}</b>`, left: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, -1); set(); }, right: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, 1); set(); } },
     { label: 'Model Detail', value: () => `<b>${s.detail >= 1 ? 'High' : 'Standard'}</b>`, left: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); }, right: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); } },
