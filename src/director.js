@@ -85,6 +85,8 @@ export function holds(c, flags) {
 const ABORT = Symbol('abort');
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const WALK = 1.35, RUN = 3.6;
+/** Seconds a walker waits on someone in the way before brushing past them (better that than nobody ever moving). */
+const PATIENCE = 5;
 
 /**
  * @param env  what the game lends it:
@@ -281,7 +283,7 @@ export function createDirector(env) {
         if (b.to) a.face = b.to;
         shoot({ kind: 'close', on: b.say, to: b.to });
       } else if (b.narrate && shot.kind !== 'wide') shoot({ kind: 'wide' });
-      await env.say({ name: a ? a.name : null, hue: a?.def.hue ?? null, text: b.say ? b.text : b.narrate, yell: !!b.yell });
+      await env.say({ role: b.say, name: a ? a.name : null, hue: a?.def.hue ?? null, text: b.say ? b.text : b.narrate, yell: !!b.yell });
       check();
       if (a && cast.get(b.say) === a) {
         if (b.then) a.base = b.then;
@@ -446,10 +448,16 @@ export function createDirector(env) {
           const crowding = [...cast.values()].find((o) => o !== a && !o.off && o.walk && !(o.walk.delay > 0) && o.walk.waited === 0
             && o.walk.order < w.order && Math.hypot(o.f.x - f.x, o.f.z - f.z) < APART + 0.1
             && (o.f.x - f.x) * dx + (o.f.z - f.z) * dz > -0.3 * Math.hypot(o.f.x - f.x, o.f.z - f.z) * d);
-          // Someone in the way, a step ahead. Walking on: wait for them to pass. Standing there, or waiting for us
-          // (they came after the way was found): walk round them.
-          const ahead = [...cast.values()].find((o) => o !== a && !o.off && Math.hypot(o.f.x - f.x, o.f.z - f.z) < APART - 0.05
-            && (o.f.x - f.x) * dx + (o.f.z - f.z) * dz > 0);
+          // Someone in the way, a step ahead (not off to the side: stepping round them is how a walker gets past).
+          // Walking on: wait for them to pass. Standing there, or waiting for us (they came after the way was
+          // found): walk round them. Held up longer than PATIENCE, a walker brushes past rather than wait forever.
+          if (w.waited >= PATIENCE) w.past = 2;
+          if (w.past > 0) w.past -= dt;
+          const ahead = !(w.past > 0) &&[...cast.values()].find((o) => {
+            if (o === a || o.off) return false;
+            const ox = o.f.x - f.x, oz = o.f.z - f.z, od = Math.hypot(ox, oz);
+            return od < APART - 0.05 && ox * dx + oz * dz > 0.5 * od * d;
+          });
           const still = ahead && (!ahead.walk || ahead.walk.waited > 0);
           const hold = () => { if (w.waited === 0) f.perform(actOf('idle')); w.waited += dt; };
           if (crowding && !ahead && w.waited < 3) {

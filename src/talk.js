@@ -4,6 +4,7 @@
  * scenes. Each returns a promise the director waits on; `press(name)` and `nav(dir)` are the player's
  * buttons, fed in once a frame by the game.
  */
+import { speak } from './speech.js';
 import { esc } from './ui.js';
 
 /** How fast lines are typed out (letters a second), by the setting. */
@@ -12,11 +13,11 @@ export const SPEEDS = Object.freeze({ slow: 28, normal: 46, fast: 90 });
 export function createTalk({ root = document.getElementById('talk'), cardRoot = document.getElementById('card'), fadeRoot = document.getElementById('fade'), sound = null } = {}) {
   const who = root.querySelector('.who'), line = root.querySelector('.line'), more = root.querySelector('.more'), choices = root.querySelector('.choices');
   let current = null; // { text, shown, done, resolve, kind: 'line' | 'choice' | 'card' }
-  let skipping = false;
+  let skipping = false, voices = true;
   let cps = SPEEDS.normal;
   let since = 0;
 
-  const close = () => { root.classList.remove('on', 'choosing', 'narration', 'yell'); current = null; };
+  const close = () => { current?.speech?.stop(); root.classList.remove('on', 'choosing', 'narration', 'yell'); current = null; };
 
   function finish() {
     const c = current;
@@ -39,6 +40,8 @@ export function createTalk({ root = document.getElementById('talk'), cardRoot = 
   cardRoot.addEventListener('pointerdown', () => { if (current?.kind === 'card' && since > 0.8) finish(); });
 
   return {
+    voices(on) { voices = on; },
+    pause(on) { current?.speech?.pause(on); },
     get busy() { return !!current; },
     get skipping() { return skipping; },
     /** The typing speed: 'slow', 'normal' or 'fast'. */
@@ -47,10 +50,13 @@ export function createTalk({ root = document.getElementById('talk'), cardRoot = 
     skip(on = true) { skipping = on; if (on && current?.kind === 'line') { current.shown = current.text.length; finish(); } },
 
     /** A line: `name` (null for narration) in `hue`, `text` typed out. Resolves once read and pressed past. */
-    say({ name, hue, text, yell = false }) {
+    say({ role, name, hue, text, yell = false }) {
       return new Promise((resolve) => {
         if (skipping) { resolve(); return; }
-        current = { kind: 'line', text, shown: 0, resolve, blip: 0 };
+        const c = current = { kind: 'line', text, shown: 0, resolve };
+        if (voices && role && sound?.audio) {
+          c.speech = speak(sound.audio, role, text, () => { c.speech = null; });
+        }
         root.classList.add('on');
         root.classList.toggle('narration', !name);
         root.classList.toggle('yell', yell);
@@ -112,7 +118,7 @@ export function createTalk({ root = document.getElementById('talk'), cardRoot = 
         const was = Math.floor(c.shown);
         c.shown = Math.min(c.text.length, c.shown + dt * cps);
         // A little voice: a blip every few letters, in the speaker's own pitch.
-        if (sound && Math.floor(c.shown / 3) > Math.floor(was / 3) && /\S/.test(c.text[Math.floor(c.shown) - 1] ?? '')) sound.voice?.(who.textContent);
+        if (!c.speech && sound && Math.floor(c.shown / 3) > Math.floor(was / 3) && /\S/.test(c.text[Math.floor(c.shown) - 1] ?? '')) sound.voice?.(who.textContent);
         draw();
       }
       if (c.kind === 'card' && since >= c.until) finish();
