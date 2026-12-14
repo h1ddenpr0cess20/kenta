@@ -281,7 +281,7 @@ export function createDirector(env) {
         if (b.to) a.face = b.to;
         shoot({ kind: 'close', on: b.say, to: b.to });
       } else if (b.narrate && shot.kind !== 'wide') shoot({ kind: 'wide' });
-      await env.say({ role: b.say, name: a ? a.name : null, hue: a?.def.hue ?? null, text: b.say ? b.text : b.narrate, yell: !!b.yell });
+      await env.say({ name: a ? a.name : null, hue: a?.def.hue ?? null, text: b.say ? b.text : b.narrate, yell: !!b.yell });
       check();
       if (a && cast.get(b.say) === a) {
         if (b.then) a.base = b.then;

@@ -36,7 +36,7 @@ export function freshSave() {
     /** Who has been met, by person id (fightable in Free Fight once met). */
     met: [],
     record: { wins: 0, losses: 0 },
-    settings: { difficulty: 'normal', music: 0.6, sfx: 0.9, voices: true, shake: true, detail: 0.7, graphics: 'balanced', text: 'normal' },
+    settings: { difficulty: 'normal', music: 0.6, sfx: 0.9, shake: true, detail: 0.7, graphics: 'balanced', text: 'normal' },
   };
 }
 

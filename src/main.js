@@ -331,7 +331,6 @@ const game = {
     sound.setVolume('music', s.music);
     sound.setVolume('sfx', s.sfx);
     talk.speed(s.text);
-    talk.voices(s.voices);
     if (roster.detail !== s.detail) { preview.clear(); roster.clear(); roster.detail = s.detail; }
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, GRAPHICS[s.graphics].pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -528,10 +527,9 @@ function between(ch, next, my) {
 function pauseStory() {
   if (!story || paused) return;
   paused = true;
-  talk.pause(true);
   open(S.pauseScreen(game, {
     scene: true,
-    onResume: () => { paused = false; talk.pause(false); open(null); },
+    onResume: () => { paused = false; open(null); },
     onSkip: () => { paused = false; open(null); talk.skip(true); },
     onRestart: () => { paused = false; playStory(story.chapter.id); },
     onQuit: () => game.mainMenu(),
