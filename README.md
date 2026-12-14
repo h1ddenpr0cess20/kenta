@@ -38,7 +38,7 @@ Position and progression save in this browser. Options lets you restart either c
 | 7 | The Return | 2012 | Oshiro Dojo | 42, sensei |
 | 8 | The Open Hand | 2025 | Oshiro Dojo | 55, the Open Hand |
 
-Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Lines are typed out with a voice blip for each speaker. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
+Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Characters speak as their lines appear. Press once while the text is typing to reveal it, then again to advance and stop the clip. In Options, Story Voices switches between recorded speech and the original blips. Effects controls the volume for both. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
 
 After the championship, Kenta goes back to the dojo before taking the ferry. A last spar with Yui and a little girl waiting on the step give him his first chance to teach. What he does comes back on the quay with Shoei in 2001 and again in the epilogue.
 
@@ -118,3 +118,26 @@ node tools/bake-crowd.mjs     # the Budokan crowd, baked from the engine's human
 Hamasaki’s walkable ground, scenery positions and collisions are in `src/island.js`. The town is built in `src/town.js`. The journal and map use `src/explore.js` and `src/chart.js`, with progress in `src/journey.js`. The shopfront details in `src/shopfront.js` are shared with the story arenas.
 
 Barlow Condensed and Shippori Mincho are bundled under the SIL Open Font License. See `public/fonts` for their licenses.
+
+## Generating the Classic story voices
+
+The English cast is generated offline. The game fetches one MP3 at a time from `public/voice` and plays it through the engine's effects bus. Narration and the town journal stay text-only. Missing clips or unsupported decoding fall back to blips. No model, API key or speech service is needed to play.
+
+- [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) supplies the cast. Edit the blends, age and pace in `tools/render.py`.
+- [Chatterbox](https://huggingface.co/onnx-community/chatterbox-ONNX) (MIT, Q4 language model) uses synthetic references from those blends for selected dramatic lines. Set intensity by line in `tools/drama.py`. The ONNX pipeline does not apply the optional Perth watermark.
+
+To regenerate with Python 3.12, Node 22.12+, FFmpeg, curl and sha256sum, run from the repository root. The model cache takes about 1.7 GB. Model downloads are checksum verified. Rendering runs on CPU.
+
+```sh
+export VOICE_MODELS="$PWD/../kenta-voice-models"
+python3 -m venv "$VOICE_MODELS/venv"
+. "$VOICE_MODELS/venv/bin/activate"
+python -m pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+bash tools/voice-models.sh
+node tools/lines.mjs --manifest > src/voice.json
+python tools/render.py
+python tools/drama.py
+node --test test/speech.test.js
+```
+
+The manifest keys include the role and exact subtitle. Editing a line creates a new filename. The base pass skips existing files, so move an old take aside before recasting unchanged text. The dramatic pass replaces the selected takes. Check names and delivery by ear before release.
