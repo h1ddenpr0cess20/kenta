@@ -123,21 +123,22 @@ Barlow Condensed and Shippori Mincho are bundled under the SIL Open Font License
 
 The English cast is generated offline. The game fetches one MP3 at a time from `public/voice` and plays it through the engine's effects bus. Narration and the town journal stay text-only. Missing clips or unsupported decoding fall back to blips. No model, API key or speech service is needed to play.
 
-- [Kokoro 82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) supplies the cast. Edit the blends, age and pace in `tools/render.py`.
-- [Chatterbox](https://huggingface.co/onnx-community/chatterbox-ONNX) (MIT, Q4 language model) uses synthetic references from those blends for selected dramatic lines. Set intensity by line in `tools/drama.py`. The ONNX pipeline does not apply the optional Perth watermark.
+Lines are voiced with [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache 2.0). Each character's voice is designed from a written description at their age in that chapter (`CAST` in `tools/voice.py`). Each spoken line in `src/story.js` carries a `how`, the direction it is acted with:
 
-To regenerate with Python 3.12, Node 22.12+, FFmpeg, curl and sha256sum, run from the repository root. The model cache takes about 1.7 GB. Model downloads are checksum verified. Rendering runs on CPU.
+```js
+say('masa', 'You... little... Tetsu! Don\'t just stand there! Get him!', { how: 'humiliated and furious, out of breath, voice cracking into a shout' }),
+```
+
+The direction is never shown in the game. To regenerate, run from the repository root with Python 3.12+, Node 22.12+ and FFmpeg. The model download is about 4.5 GB. Rendering runs on CPU at a few seconds a line.
 
 ```sh
-export VOICE_MODELS="$PWD/../kenta-voice-models"
-python3 -m venv "$VOICE_MODELS/venv"
-. "$VOICE_MODELS/venv/bin/activate"
-python -m pip install kokoro-onnx==0.6.1 onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
-bash tools/voice-models.sh
+python3 -m venv ../kenta-voice
+. ../kenta-voice/bin/activate
+python -m pip install qwen-tts==0.1.1 soundfile
 node tools/lines.mjs --manifest > src/voice.json
-python tools/render.py
-python tools/drama.py
+python tools/voice.py              # missing clips only
+python tools/voice.py masa --force # redo one character
 node --test test/speech.test.js
 ```
 
-The manifest keys include the role and exact subtitle. Editing a line creates a new filename. The base pass skips existing files, so move an old take aside before recasting unchanged text. The dramatic pass replaces the selected takes. Check names and delivery by ear before release.
+The manifest keys include the role and exact subtitle. Editing a line's text creates a new filename. Changing only its `how` or a character's description keeps the filename, so rerun that character with `--force`. Check names and delivery by ear before release.
