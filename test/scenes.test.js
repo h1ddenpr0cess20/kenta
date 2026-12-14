@@ -47,7 +47,8 @@ async function playChapter(chapter, seed) {
         const r = Math.sqrt(rand()) * ring, a = rand() * Math.PI * 2;
         return { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: rand() * Math.PI * 2, state: ['idle', 'ko', 'kneel', 'idle'][Math.floor(rand() * 4)] };
       };
-      return Promise.resolve({ won: true, mercy: rand() < 0.5, by: 'ko', gaveUp: false, sides: [side(), side()] });
+      const won = o.mustWin || rand() < 0.5;
+      return Promise.resolve({ won, mercy: won ? rand() < 0.5 : null, by: 'ko', gaveUp: false, sides: [side(), side()] });
     },
     train: () => { happened('training'); return Promise.resolve({ passed: true, score: 3 }); },
     card: () => { happened('card'); return Promise.resolve(); },
