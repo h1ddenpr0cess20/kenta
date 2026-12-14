@@ -123,13 +123,17 @@ Barlow Condensed and Shippori Mincho are bundled under the SIL Open Font License
 
 The English cast is generated offline. The game fetches one MP3 at a time from `public/voice` and plays it through the engine's effects bus. Narration and the town journal stay text-only. Missing clips or unsupported decoding fall back to blips. No model, API key or speech service is needed to play.
 
-Lines are voiced with [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache 2.0). Each character's voice is designed from a written description at their age in that chapter (`CAST` in `tools/voice.py`). Each spoken line in `src/story.js` carries a `how`, the direction it is acted with:
+Lines are voiced with [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) (Apache 2.0). Each character has one approved reference voice in `tools/voices`, with a young and an old voice for Kenta, Yui, Tetsu and Saeki. Every line clones its character's voice, so the character sounds the same in every clip. Each take is pitch-checked against its reference and retried if it drifts. The references were designed from the descriptions in `CAST` in `tools/voice.py` with the VoiceDesign model.
+
+Each spoken line in `src/story.js` also carries a `how`, an acting direction:
 
 ```js
 say('masa', 'You... little... Tetsu! Don\'t just stand there! Get him!', { how: 'humiliated and furious, out of breath, voice cracking into a shout' }),
 ```
 
-The direction is never shown in the game. To regenerate, run from the repository root with Python 3.12+, Node 22.12+ and FFmpeg. The model download is about 4.5 GB. Rendering runs on CPU at a few seconds a line.
+Cloning cannot take a direction, so the current clips are acted from the text alone. The directions are kept for a model that can apply them to a fixed voice. Directions are never shown in the game.
+
+To regenerate, run from the repository root with Python 3.12+, Node 22.12+ and FFmpeg. The model download is about 4.5 GB (9 GB with VoiceDesign for new reference voices). Rendering runs on CPU at about 30 seconds a line.
 
 ```sh
 python3 -m venv ../kenta-voice
@@ -138,7 +142,8 @@ python -m pip install qwen-tts==0.1.1 soundfile
 node tools/lines.mjs --manifest > src/voice.json
 python tools/voice.py              # missing clips only
 python tools/voice.py masa --force # redo one character
+python tools/voice.py --design masa # a new reference voice; listen before keeping it
 node --test test/speech.test.js
 ```
 
-The manifest keys include the role and exact subtitle. Editing a line's text creates a new filename. Changing only its `how` or a character's description keeps the filename, so rerun that character with `--force`. Check names and delivery by ear before release.
+The manifest keys include the role and exact subtitle. Editing a line's text creates a new filename. After replacing a reference voice, rerun that character with `--force`. Check names and delivery by ear before release.
