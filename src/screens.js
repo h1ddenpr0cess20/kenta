@@ -36,8 +36,9 @@ export function reachedN(save) {
 }
 /** Which chapter each of Kenta's stages first appears in. */
 const STAGE_CHAPTER = { k15: 1, k15g: 2, k17: 3, k19: 4, k24: 5, k31: 6, k42: 7, oshiro: 8 };
-export const stageOpen = (save, id) => reachedN(save) >= (STAGE_CHAPTER[id] ?? 9) || (id === 'oshiro' && save.finished.includes('open'));
-export const placeOpen = (save, id) => PLAYABLE.some((c) => c.n <= Math.max(1, reachedN(save)) && (c.place === id || JSON.stringify(c.beats).includes(`"scene":"${id}"`)));
+const freeProgress = save => Math.max(reachedN(save), Math.min(KENTA.length, (save.journey?.age ?? 0) + 1));
+export const stageOpen = (save, id) => freeProgress(save) >= (STAGE_CHAPTER[id] ?? 9) || (id === 'oshiro' && save.finished.includes('open'));
+export const placeOpen = (save, id) => PLAYABLE.some((c) => c.n <= freeProgress(save) && (c.place === id || JSON.stringify(c.beats).includes(`"scene":"${id}"`)));
 const foes = (save) => PEOPLE.filter((p) => !p.talks && !p.kenta && save.met.includes(p.id));
 
 // ———————————————————————————————————————————————— title and main menu
@@ -60,8 +61,9 @@ export function mainMenu(game) {
   const begun = s.finished.length > 0 || s.chapter !== 'prologue' || Object.keys(s.flags).length > 0;
   const done = s.finished.includes('open');
   const items = [
+    { label: 'Explore Hamasaki', value: () => 'Open world · '+KENTA[Math.min(s.journey.age,7)].year, pick: game.explore },
     {
-      label: begun && !done ? 'Continue' : done ? 'Story' : 'New Story',
+      label: begun && !done ? 'Continue chapters' : done ? 'Replay chapters' : 'Classic story',
       value: () => (done ? 'Told to the end · play it again' : begun ? `${esc(at.title)}: <b>${esc(at.name)}</b>` : 'Begin at the beginning'),
       pick: () => (done ? game.chapters() : game.story(s.chapter)),
     },
@@ -206,7 +208,7 @@ export function optionsScreen(game, { onBack }) {
   const s = game.save.settings;
   const set = () => { game.persist(); game.applySettings(); };
   const levels = Object.keys(DIFFICULTIES);
-  let erase = 0, restart = 0;
+  let erase = 0, restart = 0, townReset = false;
   const pct = (v) => `<b>${Math.round(v * 100)}%</b>`;
   const step = (k, by) => { s[k] = Math.round(Math.min(1, Math.max(0, s[k] + by)) * 10) / 10; set(); };
   const texts = ['slow', 'normal', 'fast'];
@@ -219,7 +221,14 @@ export function optionsScreen(game, { onBack }) {
     { label: 'Screen Shake', value: () => `<b>${s.shake ? 'On' : 'Off'}</b>`, left: flip('shake'), right: flip('shake') },
     { label: 'Graphics', value: () => `<b>${GRAPHICS[s.graphics].name}</b>`, left: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, -1); set(); }, right: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, 1); set(); } },
     { label: 'Model Detail', value: () => `<b>${s.detail >= 1 ? 'High' : 'Standard'}</b>`, left: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); }, right: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); } },
-    { label: () => (restart ? 'Really start the story over?' : 'Restart Story'), value: () => (restart ? `<b>${kbd(game.label('start'))} again</b>` : 'Chapters and choices'), pick: () => {
+    { label: () => townReset ? 'Reset Hamasaki progress?' : 'Restart open world', value: () => townReset ? 'Press again to reset' : 'Life stages, training and errands', pick: () => {
+      if (!townReset) { townReset = true; return; }
+      townReset = false;
+      game.save.journey = freshSave().journey;
+      game.persist();
+      game.sound.back();
+    } },
+    { label: () => (restart ? 'Really start the story over?' : 'Restart classic story'), value: () => (restart ? `<b>${kbd(game.label('start'))} again</b>` : 'Chapters and choices'), pick: () => {
       if (!restart) { restart = 1; return; }
       restart = 0;
       restartStory(game.save);
@@ -234,7 +243,7 @@ export function optionsScreen(game, { onBack }) {
       game.sound.back();
     } },
     { label: 'Back', pick: () => onBack() },
-  ], { sound: game.sound, onFocus: () => { erase = 0; restart = 0; } });
+  ], { sound: game.sound, onFocus: () => { erase = 0; restart = 0; townReset = false; } });
   const el = h('div', { class: 'screen' },
     h('div', { class: 'head' }, h('h1', { class: 'shade' }, 'Options')),
     menu.el,
@@ -267,7 +276,11 @@ function controlsTable(game) {
 
 export function howToScreen(game, { onBack }) {
   const body = h('div', { class: 'help card', html: `
-    <h2>The story</h2>
+    <h2>Explore Hamasaki</h2>
+    <p>Walk with WASD or the left stick. Hold Shift or guard to run. Turn with Q and E or the right stick. Approach a marker and press Enter or the south button. Tab or Escape opens the journal. Progress saves automatically.</p>
+    <p>Select an activity in the journal to trace a route. Gold marks a turning point in Kenta’s life. Green drills build strength until the next stage. Win a red match once per age and deliver blue parcels for lasting bonuses.</p>
+    <p>Follow the purple lanterns from the float shop to uncover the story of the night boats. Each clue opens a shortcut in Return trips. Finish the trail to choose where the town hangs six lights and earn a lasting 5% power boost.</p>
+    <h2>Classic story</h2>
     <p>Kenta Oshiro, from fifteen to fifty-five: eight chapters, each a different time of his life, and he fights as he was then. A street kid swinging haymakers, a white belt learning to lunge, a doorman with elbows, a sensei with a spinning kick. What you choose in the talking is remembered, and some of it comes back.</p>
     <p>Some fights you have to win; the story waits for you, and you can try again. Some you may lose, and the story goes on another way. Sparring in the dojo has an aim of its own: land so many, or stand so long.</p>
     <h2>The fight</h2>

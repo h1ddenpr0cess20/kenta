@@ -11,5 +11,18 @@ const engine = (() => {
 export default defineConfig({
   base: './',
   server: { host: true, fs: { allow: [searchForWorkspaceRoot(process.cwd()), ...(engine ? [engine] : [])] } },
-  build: { target: 'es2022', chunkSizeWarningLimit: 6000 },
+  // The engine is plain modules: served as they are, its workers (`new URL(…, import.meta.url)`) are found.
+  optimizeDeps: { exclude: ['madness-engine'] },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 6000,
+    // Keep the pinned engine cacheable across game updates.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/madness-engine/')) return 'madness';
+        },
+      },
+    },
+  },
 });

@@ -59,7 +59,7 @@ export function createMatch([a, b], { rounds = 2, time = 60, cuts = ['bow', 'bow
     /** Whether the one who won let the one on their knees up (a bow), once it is over. */
     mercy: null,
     /** How the objective is going: hits landed, seconds stood; `met` once it is. */
-    goal: objective ? { ...objective, hits: 0, stood: 0, met: false } : null,
+    goal: objective ? { ...objective, landed: 0, stood: 0, met: false } : null,
     /** Whether the deciding Final Cut is waiting on the winner. */
     get finishing() { return m.phase === 'finish'; },
   };

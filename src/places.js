@@ -1,3 +1,4 @@
+import { town } from './town.js';
 /**
  * Where Kenta's life happens: seven places, each built from the engine's library (world.js) and lit
  * in a mood of its own. The fighters are kept within `ring` meters of the middle of each; whatever
@@ -13,11 +14,12 @@
  *
  * `buildPlace` makes one for a stage: `{ def, group, enter(), leave(), update(dt, time, focus) }`.
  */
-import { createOcean } from 'madness-engine/ocean';
+import { createOcean, SEAS, SKIES, mixSky } from 'madness-engine/ocean';
 import { KEY } from 'madness-engine/stage';
 import { paintSky } from 'madness-engine/textures/skies/skyline';
 import { paintRoom } from 'madness-engine/textures/rooms/venue';
 import { WEATHER } from 'madness-engine/effects';
+import { createCrowd } from './crowd.js';
 import {
   createKit, createStamps, prop, boat, floorMaterial, wallMaterial, woodMaterial, plane, room,
   torii, stoneLantern, paperLantern, makiwara, floats, crates,
@@ -137,6 +139,8 @@ export const PLACES = Object.freeze([
   {
     id: 'dojo', name: 'Kinjo Dojo', blurb: 'Seventy years of bare feet on the same boards.',
     ring: 4.2, music: 'dojo', film: FILMS.memory, weather: null, fog: null,
+    // On and off through its doors (DOJO_DOOR).
+    marks: { 'enter-left': [-8.3, 0.9], 'enter-right': [8.3, 0.9], 'enter-front': [-1.75, 7.4] },
     mood: mood({ hemi: ['#ffe8cc', '#5a4030', 1.25], key: ['#fff0d8', 1.5], sky: { sky: ['#5a8ac8', '#8ab0d8', '#c8d8e0', '#f0d8b0', '#f8c890'], horizon: 'hills' }, room: { colors: ['#f0d8a8', '#c89860', '#fff0d0'], ceiling: '#3a2818' } }),
     sun: [0.75, 0.62, 0.22],
     make: dojo,
@@ -144,6 +148,8 @@ export const PLACES = Object.freeze([
   {
     id: 'hall', name: 'Naha Budokan', blurb: 'The All-Okinawa Championship. Two thousand people and one mat.',
     ring: 4.6, music: 'hall', film: FILMS.hall, weather: null, fog: null,
+    // On and off through the aisles in the stands.
+    marks: { 'enter-left': [-13.6, 0.6], 'enter-right': [13.6, 0.6] },
     mood: mood({ hemi: ['#d8e0ff', '#3a3a48', 1.05], key: ['#ffffff', 1.9], sky: { sky: ['#0a0a12', '#121220', '#1a1a2a', '#222234', '#2a2a3a'] }, room: { colors: ['#ffffff', '#c83a3a', '#3a64b0'], ceiling: '#101018' } }),
     sun: [0.18, 1, 0.32],
     make: hall,
@@ -171,17 +177,42 @@ export const PLACES = Object.freeze([
   },
   {
     id: 'home', name: 'Oshiro Dojo', blurb: 'His own. Coral walls, shisa on the gate, the sea below, and the floats in his father\'s orange.',
-    ring: 5, music: 'home', film: FILMS.clean, weather: { ...WEATHER.petals, size: 0.035, flakes: 160 }, fog: ['#e0a080', 0.005],
-    sea: { sea: 'glass', sky: 'dusk', y: -2.6 },
+    ring: 5, music: 'home', film: FILMS.clean, weather: { ...WEATHER.petals, size: 0.014, flakes: 100 }, fog: ['#e0a080', 0.005],
+    sea: { sea: 'glass', sky: mixSky(SKIES.dawn, SKIES.noon, .24), y: -2.6 },
     // The edge of the veranda, to sit on.
     marks: { 'porch-left': [-0.8, -6.72], 'porch-right': [0.8, -6.72] },
     make: home,
   },
 ]);
 
+// A low afternoon sun from the water catches the joinery under the eaves.
+const afternoon = {
+  ...SKIES.noon,
+  sun: { at:[34,107], color:'#ffdda4', strength:2.75 },
+  zenith:'#245698', horizon:'#feddbf',
+  cloud:{color:'#fff0d3',cover:.43},
+  light:{ hemisphere:{sky:'#d7e6ff',ground:'#76574a',intensity:.98}, key:{color:'#fff1d1',intensity:2.35} },
+};
+export const TOWN = {
+  ...PLACES[0], id: 'town', name: 'Hamasaki', make: town,
+  sea: { sea: 'calm', sky: afternoon, y: -1.4 }, fog: ['#a9b6be', .006],
+  film: { ...FILMS.clean, filter:'saturate(1.14) contrast(1.08)', grain:.018 },
+};
 export const placeById = (id) => PLACES.find((p) => p.id === id) ?? PLACES[0];
 
 // ———————————————————————————————————————————————— building them
+
+/**
+ * The engine's sea state `name`, its wind turned to blow onshore. Every place by the sea has the water on
+ * its +z side, so the waves (and the swell under them) run in toward -z, their crests along the quay and
+ * the sea wall, a little off square as a sea comes in. The engine's own seas blow toward +x and +z, which
+ * here would carry the waves out from the shore on a slant.
+ */
+export const ONSHORE = -Math.PI / 2 + 0.12;
+const onshore = (name) => {
+  const sea = SEAS[name];
+  return Object.freeze({ ...sea, wind: ONSHORE, swell: sea.swell ? [-0.08, sea.swell[1]] : null });
+};
 
 /** Street lamps, lanterns, neon: each a spot a fixture light can be hung at. */
 const lampAt = (lamps, at, color, { power = 3, reach = 12, flicker = 0.1 } = {}) => {
@@ -197,11 +228,11 @@ export function buildPlace(GFX, stage, def, shared = {}) {
   group.name = `place ${def.id}`;
   const kit = createKit(GFX), flat = createKit(GFX), stamps = createStamps(GFX);
   const lamps = [], live = [];
-  const ctx = { GFX, kit, flat, stamps, group, lamps, live, lamp: (at, color, o) => lampAt(lamps, at, color, o), add: (o) => { group.add(o); return o; } };
-  def.make(ctx);
+  const ctx = { GFX, sign, kit, flat, stamps, group, lamps, live, lamp: (at, color, o) => lampAt(lamps, at, color, o), add: (o) => { group.add(o); return o; } };
+  const details = def.make(ctx);
   if (!kit.empty) group.add(kit.build({ name: `${def.id} kit` }));
   if (!flat.empty) group.add(flat.build({ name: `${def.id} flat`, castShadow: false }));
-  group.add(stamps.build({ name: `${def.id} stamps` }));
+  group.add(stamps.build({ focus: def.id === 'town' ? live : null, name: `${def.id} stamps` }));
 
   const slots = stage.fixtureLights ?? [];
   const fog = def.fog ? new GFX.FogExp2(def.fog[0], def.fog[1]) : null;
@@ -209,15 +240,16 @@ export function buildPlace(GFX, stage, def, shared = {}) {
   let ocean = null;
 
   return {
-    def, group,
+    def, group, ...details,
     /** Puts it on the stage, in its light. */
     enter() {
       stage.scene.add(group);
       stage.scene.fog = fog;
       if (def.sea) {
-        ocean = shared.ocean ??= createOcean(GFX, { sea: def.sea.sea, sky: def.sea.sky, rings: 140, segments: 192 });
+        const sea = onshore(def.sea.sea);
+        ocean = shared.ocean ??= createOcean(GFX, { sea, sky: def.sea.sky, rings: 140, segments: 192 });
         ocean.group.position.y = def.sea.y;
-        ocean.setSea(def.sea.sea, 0.001);
+        ocean.setSea(sea, 0.001);
         ocean.setSky(def.sea.sky, 0.001);
         ocean.update(0.01);
         stage.scene.add(ocean.group);
@@ -240,7 +272,7 @@ export function buildPlace(GFX, stage, def, shared = {}) {
     /** Once a frame: the sea, the boats, the water, and the nearest lamps lit for real round `focus`. */
     update(dt, time, focus) {
       ocean?.update(dt);
-      for (const f of live) f(dt, time);
+      for (const f of live) f(dt, time, focus);
       const near = lamps.map((l) => [(l.x - focus.x) ** 2 + (l.z - focus.z) ** 2, l]).sort((p, q) => p[0] - q[0]);
       slots.forEach((L, i) => {
         const l = near[i]?.[1];
@@ -329,16 +361,6 @@ function netPile(kit, x, z, { color = '#3a6a4a' } = {}) {
   kit.sphere([x - 0.35, 0.38, z + 0.2], 0.12, ORANGE, { finish: 'shiny' });
 }
 
-/** A seated crowd figure: a torso and a head, in a shirt of its own color. */
-function spectator(kit, x, y, z, yaw, r) {
-  const shirts = ['#c83a3a', '#e8e0d0', '#3a5a9a', '#2a2a2a', '#d8a030', '#4a8a5a', '#8a5aa8', '#e87a3a', '#f0f0f0', '#5a6a7a'];
-  const skins = ['#e8c4a0', '#d8a880', '#c89870', '#f0d0b0', '#b88860'];
-  const hair = ['#141210', '#2a1a10', '#3a3a3a', '#8a8a88'];
-  kit.box([x, y + 0.32, z], [0.42, 0.52, 0.28], shirts[Math.floor(r() * shirts.length)], { rot: [0, yaw, 0] });
-  kit.sphere([x, y + 0.7, z], 0.12, skins[Math.floor(r() * skins.length)], { segments: 6 });
-  kit.box([x, y + 0.8, z], [0.23, 0.08, 0.23], hair[Math.floor(r() * hair.length)], { rot: [0, yaw, 0] });
-}
-
 // ———————————————————————————————————————————————— 1. the harbor
 
 function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
@@ -390,22 +412,40 @@ function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
   netPile(kit, -20, 6.8, { color: '#4a5a8a' });
   add(prop(GFX, 'bench', -12.5, -8.6, { yaw: 0 }).group);
   // The trees behind the town, and the hills (the ocean's sky has the rest).
-  for (const [x, z, s, kind] of [[-42, -8, 8, 'pine'], [-36, -36, 9, 'leafy'], [-16, -38, 10, 'leafy'], [4, -38, 9, 'leafy'], [20, -34, 8, 'pine'], [18, -8, 7, 'pine']]) stamps.tree(kind, x, z, { size: s, seed: 1, hi: false, yaw: x });
+  for (const [x, z, s, kind] of [[-42, -8, 8, 'pine'], [-36, -36, 9, 'fukugi'], [-16, -38, 10, 'banyan'], [4, -38, 9, 'fukugi'], [20, -34, 8, 'pine'], [18, -8, 7, 'pine']]) stamps.tree(kind, x, z, { size: s, seed: x, yaw: x });
 }
 
 // ———————————————————————————————————————————————— 2. the dojo
+
+/** Where along the dojo's side walls its doors are. */
+/**
+ * The dojo's doors: in the side walls at `z` (between a post and the makiwara), and in the front at `x` (between two
+ * posts). (A wall's door is placed along it as seen from inside: the left wall runs toward -z, the front toward -x.)
+ */
+const DOJO_DOOR = Object.freeze({ z: 0.9, x: -1.75 });
 
 function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   const W = 14, D = 12, H = 4.4;
   add(plane(GFX, floorMaterial(GFX, 'planks', { repeat: 7, color: '#d8b888', roughness: 0.55 }), W, D));
   const timberWall = wallMaterial(GFX, 'timber', { repeat: [4, 1], color: '#c8a880' });
   const shojiWall = wallMaterial(GFX, 'shoji', { repeat: [7, 1], color: '#fff4e0', emissive: new GFX.Color('#ffe0b0'), emissiveIntensity: 0.32 });
-  add(room(GFX, { w: W, d: D, h: H, materials: [timberWall, shojiWall, shojiWall, timberWall], ceiling: floorMaterial(GFX, 'planks', { repeat: 5, color: '#6a4a30' }) }));
+  // Doors in the side walls (between the makiwara on the left) and the front: where the story's people come and go.
+  add(room(GFX, { w: W, d: D, h: H, materials: [timberWall, shojiWall, shojiWall, timberWall], ceiling: floorMaterial(GFX, 'planks', { repeat: 5, color: '#6a4a30' }),
+    doors: { left: [{ at: -DOJO_DOOR.z, width: 1.1, height: 2.2 }], right: [{ at: DOJO_DOOR.z, width: 1.1, height: 2.2 }], front: [{ at: -DOJO_DOOR.x, width: 1.3, height: 2.2 }] } }));
+  // Outside each door, the veranda boards it opens on: whoever comes in or goes out walks on them, not on nothing.
+  for (const [x0, z0, x1, z1] of [
+    // (The left wall's doors are measured along it the other way: its door is at +z, where 'enter-left' is.)
+    [-W / 2 - 2.4, DOJO_DOOR.z - 1.3, -W / 2, DOJO_DOOR.z + 1.3],
+    [W / 2, DOJO_DOOR.z - 1.3, W / 2 + 2.4, DOJO_DOOR.z + 1.3],
+    [DOJO_DOOR.x - 1.4, D / 2, DOJO_DOOR.x + 1.4, D / 2 + 2.4],
+  ]) {
+    kit.slab(x0, -0.6, z0, x1, -0.005, z1, '#9a7650');
+    for (const [x, z] of [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x0 + 0.1, z1 - 0.1], [x1 - 0.1, z1 - 0.1]]) kit.box([x, -0.9, z], [0.16, 0.8, 0.16], '#5a3a22');
+  }
   // The ceiling's beams and the posts along the walls.
   for (let z = -D / 2 + 1; z < D / 2; z += 2) flat.box([0, H - 0.18, z], [W, 0.26, 0.2], '#4a3220');
   for (const x of [-W / 2 + 0.12, W / 2 - 0.12]) for (let z = -D / 2 + 0.12; z <= D / 2; z += D / 3 - 0.08) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');
   for (const z of [-D / 2 + 0.12, D / 2 - 0.12]) for (const x of [-W / 4, 0, W / 4]) kit.box([x, H / 2, z], [0.22, H, 0.22], '#5a3a22');
-  kit.box([0, 0.06, 0], [W, 0.12, 0.08], '#5a3a22');
 
   // The kamiza, the place of honor on the back wall: the shelf and its little shrine, the scroll, the founder's portrait.
   const back = -D / 2 + 0.05;
@@ -451,6 +491,9 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
 
 // ———————————————————————————————————————————————— 3. the tournament hall
 
+/** The aisle through the hall's left and right stands: about z, and half as wide. */
+const HALL_AISLE = Object.freeze({ z: 0.6, half: 0.9 });
+
 function hall({ GFX, kit, flat, add, lamp }) {
   const W = 38, H = 13;
   add(plane(GFX, woodMaterial(GFX, 'maple', 'lacquered', { repeat: 10 }), W, W));
@@ -462,22 +505,38 @@ function hall({ GFX, kit, flat, add, lamp }) {
   // The roof's trusses.
   for (let x = -W / 2 + 3; x < W / 2; x += 6) flat.box([x, H - 0.5, 0], [0.4, 0.8, W], '#2a2a30');
 
-  // The stands, four banks of them, full.
-  const r = rng(19);
+  // The stands, four banks of five steps, meeting at the corners, the people sat along the front of each step
+  // with their feet on the one below, and the barrier round the floor in front of them. Each bank's seats stop
+  // short of the corner, where the next bank's begin.
+  // The fighters come on from the left and the right through an aisle in the stands, a tunnel under them and a gap
+  // in the barrier (the director's 'enter-left' and 'enter-right'), never out of the crowd.
+  const r = rng(19), seats = [];
   for (let side = 0; side < 4; side++) {
     const yaw = (side * Math.PI) / 2, c = Math.cos(yaw), s = Math.sin(yaw);
     const at = (along, out, y) => [along * c + out * s, y, -along * s + out * c];
+    // Where along this bank the aisle is (the left and right banks), if it has one.
+    const aisle = side % 2 ? (side === 1 ? -HALL_AISLE.z : HALL_AISLE.z) : null;
+    const spans = (end) => (aisle === null ? [[-end, end]] : [[-end, aisle - HALL_AISLE.half], [aisle + HALL_AISLE.half, end]]);
     for (let tier = 0; tier < 5; tier++) {
       const out = 9.6 + tier * 0.9, y = tier * 0.5;
-      kit.box(at(0, out, y / 2 + 0.25), [26, y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
-      for (let along = -12; along <= 12; along += 0.7) {
-        if (r() < 0.12) continue;
-        const [x, yy, z] = at(along + (r() - 0.5) * 0.1, out + 0.1, y + 0.5);
-        spectator(flat, x, yy, z, yaw + Math.PI, r);
+      for (const [a, b] of spans(out + 0.45)) kit.box(at((a + b) / 2, out, y / 2 + 0.25), [b - a, y + 0.5, 0.9], tier % 2 ? '#3a3a44' : '#44444e', { rot: [0, yaw, 0] });
+      const reach = out - 0.75, n = Math.floor((2 * reach) / 0.64);
+      for (let k = 0; k <= n; k++) {
+        if (r() < 0.1) continue;
+        const along = -reach + (k * 2 * reach) / n + (r() - 0.5) * 0.08;
+        if (aisle !== null && Math.abs(along - aisle) < HALL_AISLE.half + 0.3) continue;
+        const [x, yy, z] = at(along, out - 0.22, y + 0.5);
+        seats.push({ x, y: yy, z, yaw: yaw + Math.PI, bank: side });
       }
     }
-    flat.box(at(0, 9.1, 0.5), [26, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
+    for (const [a, b] of spans(8.66)) flat.box(at((a + b) / 2, 8.6, 0.5), [b - a, 1, 0.12], '#c83a3a', { rot: [0, yaw, 0] });
+    if (aisle !== null) {
+      // The tunnel's mouth: a lintel over the aisle at the back of the stands, dark inside.
+      kit.box(at(aisle, 13.9, 3.1), [2 * HALL_AISLE.half + 0.3, 0.5, 0.4], '#2a2a30', { rot: [0, yaw, 0] });
+      kit.box(at(aisle, 14.2, 1.4), [2 * HALL_AISLE.half, 2.8, 0.1], '#0c0c10', { rot: [0, yaw, 0] });
+    }
   }
+  add(createCrowd(GFX, seats, { seed: 19 }));
   // The banners, the scoreboard, the judges' table with its flags.
   add(sign(GFX, ['全沖縄空手道選手権大会'], 16, 1.8, [0, 9.6, -W / 2 + 0.08], { w: 1600, h: 180, vertical: false, paper: '#f4efe4', ink: '#a81a1a', border: '#a81a1a' }));
   add(sign(GFX, ['ALL-OKINAWA KARATE CHAMPIONSHIP  1989'], 12, 1, [0, 9.6, W / 2 - 0.08], { yaw: Math.PI, w: 1200, h: 100, vertical: false, paper: '#14141c', ink: '#f0d060', font: 'bold "Arial Narrow",Arial,sans-serif' }));
@@ -526,8 +585,8 @@ function alley({ GFX, kit, flat, stamps, add, lamp, live }) {
     // Air conditioners up the front.
     for (let n = 0; n < 2; n++) kit.box([x - 2.6 + r() * 1.2, 3.6 + n * 1.3 + r() * 0.3, front + dir * 0.22], [0.8, 0.56, 0.3], '#c8c8c4');
   };
-  A.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, -11, { variant: i % 4 }); signs(x, -7, 1, i); });
-  B.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, 11, { yaw: Math.PI, variant: (i + 2) % 4 }); signs(x, 7, -1, i + 9); });
+  A.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, -11, { variant: i % 4, library: true }); signs(x, -7, 1, i); });
+  B.forEach((type, i) => { const x = -36 + i * 9; stamps.building(type, x, 11, { yaw: Math.PI, variant: (i + 2) % 4, library: true }); signs(x, 7, -1, i + 9); });
   // The towers behind, the city going up.
   for (let i = 0; i < 7; i++) {
     stamps.building('neontower', -36 + i * 12 + (r() - 0.5) * 4, -24 - r() * 6, { variant: i % 3 });
@@ -619,12 +678,15 @@ function forest({ GFX, kit, flat, stamps, add, lamp, live }) {
   clearing.receiveShadow = true;
   add(clearing);
   const r = rng(41);
-  // The trees all round, broad-leaved and close, except where the waterfall is.
+  // The trees all round, close, except where the waterfall is: the Yanbaru's itajii, and here and there further
+  // back a banyan.
   for (let i = 0; i < 54; i++) {
     const a = r() * Math.PI * 2, d = 10 + r() * 26;
     const toFall = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI)));
+    const size = 8 + r() * 7, yaw = r() * 6;
     if (toFall < 0.55 && d < 24) continue;
-    stamps.tree('leafy', Math.sin(a) * d, Math.cos(a) * d, { size: 8 + r() * 7, seed: i % 3, form: i % 2 ? 'oak' : 'elm', hi: d < 14.5, yaw: r() * 6 });
+    const kind = i % 6 === 0 && d > 18 ? 'banyan' : 'itajii';
+    stamps.tree(kind, Math.sin(a) * d, Math.cos(a) * d, { size: kind === 'banyan' ? Math.min(size, 10) : size, seed: i, yaw });
   }
   for (let i = 0; i < 16; i++) {
     const a = r() * Math.PI * 2, d = 8.5 + r() * 7;
@@ -694,7 +756,7 @@ function home({ GFX, kit, flat, stamps, add, lamp }) {
   shisa(kit, -12.5, 1.8, -1.3, { yaw: -Math.PI / 2, open: true });
   shisa(kit, -12.5, 1.8, 2.3, { yaw: -Math.PI / 2, open: false });
   // The trees: fukugi along the walls, pines over the sea, the cherry in bloom by the veranda.
-  for (let z = -16; z <= 8; z += 4) for (const x of [-15.5, 15.5]) stamps.tree('leafy', x, x < 0 ? z : z + 2, { size: 8 + Math.abs(z % 3), seed: (z / 4 + 4) % 2, form: 'elm', hi: Math.abs(z) < 5, yaw: z + x });
+  for (let z = -16; z <= 8; z += 4) for (const x of [-15.5, 15.5]) stamps.tree('fukugi', x, x < 0 ? z : z + 2, { size: 8 + Math.abs(z % 3), seed: z / 4 + (x > 0 ? 1 : 0), yaw: z + x });
   for (const [x, z, s] of [[-14, 10.4, 7], [14.5, 10.2, 8], [22, 6, 9], [-24, 7, 8]]) stamps.tree('pine', x, z, { size: s, seed: Math.round(x) });
   stamps.tree('cherry', -8.6, -6.2, { size: 6, seed: 5 });
   stamps.tree('cherry', 8.8, -9, { size: 5.4, seed: 9 });

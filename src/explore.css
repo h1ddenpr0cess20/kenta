@@ -1,0 +1,165 @@
+#island {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  color: #fff5df;
+  font:
+    15px Georgia,
+    serif;
+  text-shadow: 0 1px 3px #000;
+}
+#island header,
+#island aside,
+#island footer,
+#island button,
+#island .pin,
+#rhythm {
+  position: absolute;
+}
+#island header {
+  top: 4vh;
+  left: 3vw;
+  border-left: 3px solid #f19044;
+  padding: 12px 60px 12px 18px;
+  background: linear-gradient(90deg, #102026e8, transparent);
+}
+#island small,
+#island button,
+#guide,
+#island aside {
+  font: bold 11px/1.5 system-ui;
+  letter-spacing: 1px;
+}
+#island small,
+#island aside {
+  color: #ffbb58;
+}
+#island h2 {
+  font: normal clamp(21px, 3vw, 35px) Georgia;
+  margin: 4px 0;
+}
+#island aside {
+  top: 4vh;
+  right: 3vw;
+  font-size: 10px;
+  letter-spacing: 0;
+  background: #102026dc;
+  padding: 6px 9px;
+}
+#island canvas {
+  display: block;
+  width: 180px;
+  margin-bottom: 4px;
+}
+#island aside span {
+  color: #87e3bc;
+}
+#island aside b {
+  color: #ee827b;
+}
+#island aside i {
+  color: #9bdbf7;
+}
+#island footer {
+  bottom: 4vh;
+  width: 100%;
+  text-align: center;
+}
+#island button {
+  background: #101f28ef;
+  color: #ffddab;
+  border: 1px solid #deb172;
+  padding: 10px 18px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#island #interact {
+  position: relative;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+#journal {
+  bottom: 4vh;
+  right: 3vw;
+}
+#guide {
+  white-space: pre-wrap;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 8px #000;
+}
+#island .pin {
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  background: #0d1821e8;
+  font: 600 13px system-ui;
+  padding: 5px 10px;
+}
+#rhythm {
+  left: 50%;
+  top: 25%;
+  transform: translateX(-50%);
+  padding: 12px;
+  width: min(380px, 80vw);
+  background: #102026ee;
+  text-align: center;
+}
+#rhythm div {
+  position: relative;
+  height: 14px;
+  margin: 12px;
+  background: linear-gradient(to right, #46565a 35%, #e7ab51 35% 65%, #46565a 65%);
+}
+#rhythm em {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  background: white;
+}
+#menu.on ~ #island {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 480px) {
+  #island canvas {
+    width: 112px;
+    margin: auto;
+  }
+  #island aside div,
+  #guide {
+    display: none;
+  }
+  #island header {
+    padding: 6px;
+    max-width: 58vw;
+  }
+  #island small {
+    font-size: 9px;
+  }
+  #journal {
+    bottom: 2vh;
+    padding: 6px;
+  }
+}
+#menu .journal-page {
+  background: linear-gradient(90deg, #0c1821f5, transparent 85%);
+  padding-right: 6vw;
+}
+#menu .journal-page .big {
+  font: normal clamp(30px, 5vw, 66px)/1.1 Georgia;
+  text-transform: none;
+  letter-spacing: -0.03em;
+}
+#menu .journal-page .news {
+  color: #fff3dd;
+  max-width: 510px;
+  font: normal clamp(16px, 2vw, 21px)/1.55 Georgia;
+  text-transform: none;
+  letter-spacing: 0;
+}
+@media (max-height: 470px) {
+  #menu .journal-page {
+    justify-content: flex-start;
+  }
+}

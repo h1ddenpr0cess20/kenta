@@ -403,8 +403,13 @@ export const PIECE_FOR = Object.freeze({
 
 // ———————————————————————————————————————————————— the player
 
-/** How far ahead notes are put on the clock (seconds), and how often it looks. */
-const AHEAD = 0.25, EVERY = 40;
+/**
+ * How far ahead notes are put on the clock (seconds), and how often it looks (ms). The looking is done on the
+ * page's own thread, which a frame that takes long, or a body or a place being made, holds up: the notes put on
+ * ahead are what plays meanwhile, so they cover a second and a half (a part that waits for the fight's heat comes
+ * in that much later). Before a longer wait, `cover` puts on more.
+ */
+const AHEAD = 1.5, EVERY = 50;
 
 export function createScore(ctx, out, noise) {
   // The mix: dry, and a room (a convolution of decaying noise), into a gentle compressor, then out.
@@ -425,7 +430,32 @@ export function createScore(ctx, out, noise) {
   }
   room.buffer = ir;
   const wet = ctx.createGain(); wet.gain.value = 0.42; room.connect(wet); wet.connect(squash);
-  const play = instruments(ctx, { dry, room }, noise);
+  // Each piece plays into a bus of its own (dry and room), so the notes it has put on ahead can be faded out
+  // under the next piece, or when it stops, instead of playing on.
+  const sends = { dry, room };
+  const play = instruments(ctx, sends, noise);
+  let bus = null;
+  const newBus = (rise) => {
+    const b = { dry: ctx.createGain(), room: ctx.createGain() };
+    b.dry.connect(dry); b.room.connect(room);
+    for (const g of [b.dry, b.room]) {
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + rise);
+    }
+    sends.dry = b.dry; sends.room = b.room;
+    return b;
+  };
+  const fadeOut = (b, seconds) => {
+    if (!b) return;
+    const now = ctx.currentTime;
+    for (const g of [b.dry, b.room]) {
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    }
+    // (Let go of once all it has put on is over.)
+    setTimeout(() => { b.dry.disconnect(); b.room.disconnect(); }, (AHEAD + seconds + 1) * 1000);
+  };
 
   let piece = null, timer = null, heat = 0;
   let bar = 0, step = 0, at = 0, section = 0, inSection = 0;
@@ -481,9 +511,11 @@ export function createScore(ctx, out, noise) {
       const p = PIECES[id] ?? PIECES.forge;
       piece = p; bar = 0; step = 0; section = 0; inSection = 0;
       at = ctx.currentTime + 0.08;
+      // The last piece fades out under this one, which fades in.
+      fadeOut(bus, 0.5);
+      bus = newBus(1.2);
       master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.2);
+      master.gain.setValueAtTime(1, ctx.currentTime);
       clearInterval(timer);
       timer = setInterval(tick, EVERY);
       tick();
@@ -493,10 +525,11 @@ export function createScore(ctx, out, noise) {
       if (!piece) return;
       piece = null;
       clearInterval(timer); timer = null;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      fadeOut(bus, 0.6);
+      bus = null;
     },
+    /** Puts the next `seconds` on the clock now, and goes on looking as before: before the page is held up. */
+    cover(seconds) { if (piece) fill(ctx.currentTime + seconds); },
     /** How hot the fight is, 0..1: the parts that wait for it come in (from the next note). */
     intensity(v) { heat = Math.max(0, Math.min(1, v)); },
     get playing() { return !!piece; },

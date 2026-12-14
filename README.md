@@ -11,7 +11,20 @@ npm run dev
 
 `?chapter=<id>` starts the story at a chapter, skipping the menus. `?renderer=webgl` forces WebGL 2, and `?lowres` draws one pixel per CSS pixel.
 
-## The story
+## Explore Hamasaki
+
+Select **Explore Hamasaki** from the main menu or launch with `?town`. Start at the fish landing in 1985. The waterfront runs 188 metres from the boatworks to Shell Beach. Three bridges cross the tidal channel to the pine courtyard, hill temple and tea garden. Walk south from the boatworks along the breakwater to the west light. Walk to a gold marker to take on a story encounter, or spend time training and running errands first. Fights take place in separate arenas. The eighth win leaves the town open for free exploration.
+
+Use WASD or the left stick to walk. Hold Shift or guard to run. Turn with Q/E or the right stick, and press C to look forward again. Use Enter or the south button to interact. Tab or Escape opens the field journal. Select an activity to trace a route around buildings and across the bridges. The arrow beside the destination points along that route. Distances are straight-line metres. On touchscreens, drag to walk and tap the action prompt.
+
+- **Purple** marks *The night boats*, an optional seven-stop story that starts at the float shop. Read the watch log, catch Kaori, stand your ground against Shinji and follow the story of a missing boat. Choose where the six lamps will hang for a permanent 5% power boost. Each completed stop opens a shortcut in **Return trips** in the journal. The trail stays available after the eighth memory.
+- **Green** marks the dojo drill. Hit inside the band three times in five attempts for a 4% power increase. Train up to three times per life stage.
+- **Red** marks an optional match. The first win at each age adds 1% power permanently.
+- **Blue** marks pickup and delivery points. Complete three errands for up to 6% extra power.
+
+Position and progression save in this browser. Options lets you restart either campaign independently. Free Fight shares people met and stages reached. The original dialogue and branching choices remain available in Classic story.
+
+## Classic story
 
 | # | Chapter | Year | Where | Kenta |
 | --- | --- | --- | --- | --- |
@@ -26,6 +39,8 @@ npm run dev
 | 8 | The Open Hand | 2025 | Oshiro Dojo | 55, the Open Hand |
 
 Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Lines are typed out with a voice blip for each speaker. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
+
+After the championship, Kenta goes back to the dojo before taking the ferry. A last spar with Yui and a little girl waiting on the step give him his first chance to teach. What he does comes back on the quay with Shoei in 2001 and again in the epilogue.
 
 Most fights end with the loser on their knees, and the winner decides what happens next: **Heavy** for the knife-hand, or **Guard** for a bow to let them up. The epilogue counts which he did. Some fights have to be won, and the story waits until you do; you can try again, or try again on an easier difficulty. Others can be lost, and the story goes on a different way. Spars in the dojo have their own goals, such as landing four hits on Yui or one on her grandmother. Twice the story stops for board breaking, a timing meter where you strike in the gold.
 
@@ -62,7 +77,8 @@ The music is new as well: one piece for each place and mood, written in the Ryuk
 
 ## Modes
 
-- **Story**: from the prologue, or Continue from where you left off.
+- **Explore Hamasaki** follows Kenta from the quay to his own dojo.
+- **Classic story** starts with the prologue or continues from your last chapter.
 - **Chapters**: play any chapter you have reached again.
 - **Free Fight**: any of Kenta's eight ages against anyone the story has introduced, in any place you have been.
 - **Options**: difficulty (Story, Normal, Hard), text speed, music and effects volume, screen shake, graphics and model detail, restarting the story, erasing the save.
@@ -93,6 +109,12 @@ node tools/sim.mjs all 6      # every story fight, computer against computer: ho
 node tools/tally.mjs ren19 4   # one fight in detail: what each side landed, move by move
 node tools/landing.mjs        # does every move everyone owns land
 node tools/places.mjs         # each place built headless: time, meshes, vertices
+node tools/bake-crowd.mjs     # the Budokan crowd, baked from the engine's human (again after the engine pin moves)
 ```
 
-`src/story.js` is the story, written as beats. `src/director.js` plays them on the stage. `src/talk.js` handles the lines, choices, title cards and fades. `src/places.js` builds the places, `src/cast.js` defines Kenta's eight ages and everyone else, `src/match.js` and `src/fighter.js` run the fight, and `src/training.js` runs the board breaking.
+`src/story.js` is the story, written as beats. `src/director.js` plays them on the stage. `src/talk.js` handles the lines, choices, title cards and fades. `src/places.js` builds the places, `src/cast.js` defines Kenta's eight ages and everyone else, `src/match.js` and `src/fighter.js` run the fight, and `src/training.js` runs the board breaking. `src/crowd.js` seats the Budokan crowd: a few people made with the engine's own human, simplified by `tools/bake-crowd.mjs` into `src/crowd.data.js` and drawn as instanced copies.
+
+
+Hamasaki’s walkable ground, scenery positions and collisions are in `src/island.js`. The town is built in `src/town.js`. The journal and map use `src/explore.js` and `src/chart.js`, with progress in `src/journey.js`. The shopfront details in `src/shopfront.js` are shared with the story arenas.
+
+Barlow Condensed and Shippori Mincho are bundled under the SIL Open Font License. See `public/fonts` for their licenses.
