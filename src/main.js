@@ -740,15 +740,14 @@ async function ended(winner) {
     cfg.done(r);
     talk.fade('in', 0.5);
   };
-  if (won) { back(result); return; }
-  // Lost. A fight the story needs won is tried again (or given up); one it doesn't, the story goes on from.
+  // Lost a fight the story doesn't need won: the story just goes on from it. One it needs won is tried again.
+  if (won || !cfg.mustWin) { back(result); return; }
   const options = [{ label: 'Try Again', pick: () => startFight(cfg) }];
   const levels = Object.keys(DIFFICULTIES), at = levels.indexOf(save.settings.difficulty);
   if (at > 0) options.push({ label: 'Try Again, Easier', value: () => `<b>${DIFFICULTIES[levels[at - 1]].name}</b>`, pick: () => { save.settings.difficulty = levels[at - 1]; writeSave(save); startFight(cfg); } });
-  if (!cfg.mustWin) options.unshift({ label: 'Go On', value: () => 'The story goes on from here', pick: () => back(result) });
-  else options.push({ label: 'Give Up', value: () => 'Back to the menu', pick: () => { cfg.done({ ...result, gaveUp: true }); game.mainMenu(); } });
+  options.push({ label: 'Give Up', value: () => 'Back to the menu', pick: () => { cfg.done({ ...result, gaveUp: true }); game.mainMenu(); } });
   hud.show(false);
-  open(S.resultsScreen(game, { title: 'Down', tone: 'blood', sub: cfg.mustWin ? 'This one has to be won.' : '', options }));
+  open(S.resultsScreen(game, { title: 'Down', tone: 'blood', sub: 'This one has to be won.', options }));
 }
 
 function freeResults(won) {
