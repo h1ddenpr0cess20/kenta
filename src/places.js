@@ -542,7 +542,8 @@ function hall({ GFX, kit, flat, add, lamp }) {
   add(sign(GFX, ['ALL-OKINAWA KARATE CHAMPIONSHIP  1989'], 12, 1, [0, 9.6, W / 2 - 0.08], { yaw: Math.PI, w: 1200, h: 100, vertical: false, paper: '#14141c', ink: '#f0d060', font: 'bold "Arial Narrow",Arial,sans-serif' }));
   for (const [x, col] of [[-16, '#c83a3a'], [-10, '#f4efe4'], [10, '#f4efe4'], [16, '#3a64b0']]) {
     flat.box([x, 8.2, -W / 2 + 0.1], [1.6, 6, 0.04], col);
-    flat.box([x, 5.3, -W / 2 + 0.12], [1.6, 0.2, 0.04], '#d8b040');
+    // The gold hem, a little wider and lower than the banner: flush with it, their bottoms and sides would flicker.
+    flat.box([x, 5.28, -W / 2 + 0.12], [1.64, 0.2, 0.04], '#d8b040');
   }
   kit.box([0, 6.2, W / 2 - 0.2], [5, 2.2, 0.3], '#101014');
   flat.box([-1.2, 6.2, W / 2 - 0.37], [2.2, 1.8, 0.02], '#d83a3a', { finish: 'glow' });

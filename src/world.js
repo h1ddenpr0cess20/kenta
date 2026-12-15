@@ -296,9 +296,10 @@ export function room(GFX, { w, d, h, materials, ceiling = null, doors = {} }) {
       const back = new GFX.Mesh(new GFX.PlaneGeometry(o.x1 - o.x0, o.top), dark);
       back.position.set((o.x0 + o.x1) / 2, o.top / 2 - h / 2, -2.5);
       wall.add(back);
+      // Its sides start behind the frame: within it, they would lie in the posts' inner faces and flicker through them.
       for (const side of [o.x0, o.x1]) {
-        const cheek = new GFX.Mesh(new GFX.PlaneGeometry(2.5, o.top), dark);
-        cheek.position.set(side, o.top / 2 - h / 2, -1.25);
+        const cheek = new GFX.Mesh(new GFX.PlaneGeometry(2.42, o.top), dark);
+        cheek.position.set(side, o.top / 2 - h / 2, -1.29);
         cheek.rotation.y = side === o.x0 ? Math.PI / 2 : -Math.PI / 2;
         wall.add(cheek);
       }

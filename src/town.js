@@ -49,7 +49,8 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
     const width = x === 0 ? 5 : 4;
     ground('cobble', '#dbc5a5', width, southPath - south, x, (south + southPath) / 2, 0.01, 6);
     ground('cobble', '#dfcbb6', width, north - northPath, x, (north + northPath) / 2, 0.01, 6);
-    kit.box([x, -0.29, (north + south) / 2], [6.8, 0.54, south - north], '#673520');
+    // The support stops just short of the boards' ends, or its ends would lie in theirs.
+    kit.box([x, -0.29, (north + south) / 2], [6.8, 0.54, south - north - 0.02], '#673520');
     for (let i = 0; i < boardCount; i++)
       kit.box([x, -0.04, north + (i + 0.5) * pitch], [6.75, 0.1, pitch], i % 2 ? '#b77148' : '#ab663f');
     rail(kit, x, north, south, 3.25);
