@@ -2,8 +2,8 @@
  * What the places are made of, all of it from the engine's library: its buildings (the Tokyo pack's
  * machiya, izakaya, konbini, pagoda and neon towers, the coast's lighthouse and fishery), its trees and
  * boulders, its painted floors and walls, its woods, its stalls, vending machines, drums and boats, its
- * sea and sky, and its kit of plain shapes for what the library doesn't have (a torii, a stone lantern,
- * a makiwara post, a dojo's shrine shelf).
+ * sea and sky, and its kit of plain shapes for the simplest of what the library doesn't have (the rest,
+ * a torii, a stone lantern, a makiwara post, is drawn in props.js).
  *
  * The engine's buildings and trees are drawn at the size of a strategy map (a doorway the height of a
  * hand); a person here is a real 1.76 m, so they are stamped `BUILDING_SCALE` times larger. Everything a
@@ -318,79 +318,6 @@ export function room(GFX, { w, d, h, materials, ceiling = null, doors = {} }) {
   return group;
 }
 
-// ———————————————————————————————————————————————— what the library hasn't got, from the kit
-
-/** A torii: two posts, the two lintels across them (the top one swept up at the ends), vermilion and black. */
-export function torii(kit, x, z, { yaw = 0, size = 1, color = '#c8321e' } = {}) {
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const at = (lx, y, lz = 0) => [x + (lx * c + lz * s) * size, y * size, z + (-lx * s + lz * c) * size];
-  for (const lx of [-1.6, 1.6]) {
-    kit.cyl(at(lx, 1.9), 0.16 * size, 3.8 * size, color, { segments: 14 });
-    kit.cyl(at(lx, 0.15), 0.21 * size, 0.3 * size, '#141210', { segments: 14 });
-  }
-  kit.box(at(0, 3.05), [3.9 * size, 0.24 * size, 0.24 * size], color, { rot: [0, yaw, 0] });
-  kit.box(at(0, 3.95), [4.9 * size, 0.3 * size, 0.36 * size], color, { rot: [0, yaw, 0] });
-  kit.box(at(0, 4.15), [5.3 * size, 0.14 * size, 0.42 * size], '#141210', { rot: [0, yaw, 0] });
-  for (const lx of [-2.55, 2.55]) kit.box(at(lx, 4.2), [0.5 * size, 0.12 * size, 0.42 * size], '#141210', { rot: [0, yaw, lx > 0 ? 0.25 : -0.25] });
-  kit.box(at(0, 3.5), [0.32 * size, 0.7 * size, 0.18 * size], color, { rot: [0, yaw, 0] });
-}
-
-/** A stone lantern (toro): a base, a post, the firebox (lit, `lit`), a roof and its jewel. Returns where its light is. */
-export function stoneLantern(kit, x, z, { size = 1, stone = '#8a867c', lit = '#ffb060' } = {}) {
-  const S = size;
-  kit.box([x, 0.12 * S, z], [0.62 * S, 0.24 * S, 0.62 * S], stone);
-  kit.cyl([x, 0.62 * S, z], [0.11 * S, 0.14 * S], 0.76 * S, stone, { segments: 10 });
-  kit.box([x, 1.06 * S, z], [0.5 * S, 0.12 * S, 0.5 * S], stone);
-  kit.box([x, 1.3 * S, z], [0.42 * S, 0.36 * S, 0.42 * S], stone);
-  if (lit) kit.box([x, 1.3 * S, z], [0.44 * S, 0.16 * S, 0.18 * S], lit, { finish: 'glow' });
-  kit.cone([x, 1.66 * S, z], 0.52 * S, 0.32 * S, stone, { segments: 6 });
-  kit.sphere([x, 1.88 * S, z], 0.08 * S, stone, { segments: 10 });
-  return { x, y: 1.3 * S, z };
-}
-
-/** A paper lantern (chochin) hung at (x, y, z): red, black-banded, lit within. Returns where its light is. */
-export function paperLantern(kit, x, y, z, { color = '#ff5a3a', size = 1 } = {}) {
-  kit.sphere([x, y, z], 0.24 * size, color, { finish: 'glow', scale: [1, 1.35, 1] });
-  for (const t of [-.23,-.16,.16,.23]) {
-    const r = (.246 * Math.sqrt(1-(t/.334)**2))*size;
-    kit.cyl([x,y+t*size,z],r,.014*size,'#98371d',{segments:12,open:true});
-  }
-  kit.cyl([x, y + 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
-  kit.cyl([x, y - 0.33 * size, z], 0.13 * size, 0.06 * size, '#141210');
-  return { x, y, z };
-}
-
-/** A makiwara: the striking post, a straw pad bound on at chest height. */
-export function makiwara(kit, x, z, { yaw = 0 } = {}) {
-  kit.box([x, 0.65, z], [0.1, 1.3, 0.07], '#8a6840', { rot: [0, yaw, 0] });
-  kit.box([x + Math.sin(yaw) * 0.05, 1.12, z + Math.cos(yaw) * 0.05], [0.12, 0.22, 0.05], '#c8b070', { rot: [0, yaw, 0] });
-  for (const dy of [1.04, 1.2]) kit.box([x + Math.sin(yaw) * 0.075, dy, z + Math.cos(yaw) * 0.075], [0.13, 0.02, 0.01], '#4a3a24', { rot: [0, yaw, 0] });
-}
-
-/** The fishing floats Kenta's father painted: glass balls in orange, netted, hung in a row from (x0..x1, y, z). */
-export function floats(kit, x0, x1, y, z, { count = 7, color = '#e8701a' } = {}) {
-  kit.beam([x0, y + 0.18, z], [x1, y + 0.18, z], 0.012, '#3a3228');
-  for (let i = 0; i < count; i++) {
-    const x = x0 + ((x1 - x0) * (i + 0.5)) / count, sag = Math.sin(Math.PI * (i + 0.5) / count) * 0.18;
-    kit.sphere([x, y - sag, z], 0.13, color, { finish: 'shiny' });
-    kit.beam([x, y - sag + 0.13, z], [x, y + 0.18 - sag * 0.4, z], 0.008, '#3a3228');
-  }
-}
-
-/** A stack of fish crates on a pier. */
-export function crates(kit, x, z, { yaw = 0, count = 3, color = '#3a6aa8' } = {}) {
-  for (let i = 0; i < count; i++) {
-    const level = Math.floor(i / 2), side = i % 2;
-    const X=x+(side-.5)*.62*Math.cos(yaw), Z=z-(side-.5)*.62*Math.sin(yaw);
-    const y=.16+level*.32, a=yaw+side*.08, rot=[0,a,0], paint=i%3===2?'#cd9d2b':color;
-    kit.box([X,y,Z],[.57,.30,.4],paint,{rot});
-    kit.box([X,y+.12,Z],[.602,.045,.43],'#efd29c',{rot});
-    kit.box([X,y+.154,Z],[.5,.01,.33],'#293841',{rot});
-    for(const dir of [-1,1]){
-      kit.box([X+dir*.202*Math.sin(a),y+.045,Z+dir*.202*Math.cos(a)],[.17,.045,.01],'#232024',{rot});
-      kit.box([X+dir*.18*Math.cos(a),y-.01,Z-dir*.18*Math.sin(a)],[.026,.26,.414],'#b6c0ab',{rot});
-    }
-  }
-}
+// What the library hasn't got (a torii, a stone lantern, a makiwara...) is drawn in props.js.
 
 export { createKit };

@@ -20,10 +20,8 @@ import { paintSky } from 'madness-engine/textures/skies/skyline';
 import { paintRoom } from 'madness-engine/textures/rooms/venue';
 import { WEATHER } from 'madness-engine/effects';
 import { createCrowd } from './crowd.js';
-import {
-  createKit, createStamps, prop, boat, floorMaterial, wallMaterial, woodMaterial, plane, room,
-  torii, stoneLantern, paperLantern, makiwara, floats, crates,
-} from './world.js';
+import { createKit, createStamps, prop, boat, floorMaterial, wallMaterial, woodMaterial, plane, room } from './world.js';
+import { torii, stoneLantern, paperLantern, makiwara, floats, crates, streetLamp, utilityPole, shisa, coralWall, gatepost, netPile } from './props.js';
 
 const ORANGE = '#e8701a';
 const browser = typeof document !== 'undefined';
@@ -287,27 +285,7 @@ export function buildPlace(GFX, stage, def, shared = {}) {
   };
 }
 
-// ———————————————————————————————————————————————— shared pieces
-
-/** A street lamp: a pole, an arm out over the street, a lamp at its end. Returns where its light is. */
-function streetLamp(kit, x, z, { yaw = 0, height = 4.6, color = '#ffd8a0' } = {}) {
-  const ax = Math.sin(yaw) * 0.9, az = Math.cos(yaw) * 0.9;
-  kit.cyl([x, height / 2, z], [0.06, 0.09], height, '#3a3a3e', { segments: 8 });
-  kit.beam([x, height - 0.1, z], [x + ax, height + 0.05, z + az], 0.04, '#3a3a3e');
-  kit.box([x + ax, height - 0.05, z + az], [0.36, 0.12, 0.22], '#2a2a2e', { rot: [0, yaw, 0] });
-  kit.box([x + ax, height - 0.13, z + az], [0.3, 0.04, 0.18], color, { finish: 'glow', rot: [0, yaw, 0] });
-  return { x: x + ax, y: height - 0.3, z: z + az };
-}
-
-/** A utility pole, with its crossarm and a transformer. Returns the ends of its crossarm, for the wires. */
-function utilityPole(kit, x, z, { height = 8.5, yaw = 0 } = {}) {
-  kit.cyl([x, height / 2, z], [0.12, 0.16], height, '#8a8a84', { segments: 10 });
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  kit.box([x, height - 0.6, z], [1.8, 0.1, 0.1], '#4a4a4a', { rot: [0, yaw, 0] });
-  kit.box([x, height - 1.2, z], [1.4, 0.08, 0.08], '#4a4a4a', { rot: [0, yaw, 0] });
-  kit.cyl([x + s * 0.32, height - 2.1, z + c * 0.32], 0.24, 0.7, '#6a6e72', { segments: 10 });
-  return [[x - c * 0.85, height - 0.55, z + s * 0.85], [x + c * 0.85, height - 0.55, z - s * 0.85], [x - c * 0.6, height - 1.15, z + s * 0.6], [x + c * 0.6, height - 1.15, z - s * 0.6]];
-}
+// ———————————————————————————————————————————————— shared pieces (the props are drawn in props.js)
 
 /** A wire hung from a to b, sagging. */
 function wire(kit, a, b, sag = 0.5, color = '#141414') {
@@ -321,45 +299,8 @@ function wire(kit, a, b, sag = 0.5, color = '#141414') {
   }
 }
 
-/** A shisa: the lion-dog of Okinawa, in terracotta, sat on a gatepost; `mouth` open (he wards off) or shut (she keeps in). */
-function shisa(kit, x, y, z, { yaw = 0, open = true, size = 0.7, color = '#b8643a' } = {}) {
-  const S = size, c = Math.cos(yaw), s = Math.sin(yaw);
-  const at = (lx, ly, lz) => [x + (lx * c + lz * s) * S, y + ly * S, z + (-lx * s + lz * c) * S];
-  kit.box(at(0, 0.28, -0.08), [0.5 * S, 0.5 * S, 0.62 * S], color, { rot: [0, yaw, 0] });
-  for (const lx of [-0.16, 0.16]) kit.box(at(lx, 0.12, 0.2), [0.14 * S, 0.24 * S, 0.16 * S], color, { rot: [0, yaw, 0] });
-  kit.sphere(at(0, 0.78, 0.12), 0.32 * S, color, { scale: [1.1, 1, 1] });
-  kit.sphere(at(0, 0.98, -0.02), 0.3 * S, '#8a4428', { scale: [1.3, 0.8, 1] });
-  for (const lx of [-0.13, 0.13]) kit.sphere(at(lx, 0.86, 0.4), 0.075 * S, '#f0e8d8');
-  for (const lx of [-0.13, 0.13]) kit.sphere(at(lx, 0.86, 0.45), 0.035 * S, '#141210');
-  kit.box(at(0, open ? 0.62 : 0.66, 0.38), [0.34 * S, open ? 0.12 * S : 0.05 * S, 0.12 * S], open ? '#5a1a10' : '#8a4428', { rot: [0, yaw, 0] });
-  kit.sphere(at(0, 0.5, -0.42), 0.14 * S, '#8a4428');
-}
 
-/** A coral-stone wall (ishigaki), from (x0, z0) to (x1, z1): rough blocks in courses. */
-function coralWall(kit, x0, z0, x1, z1, { height = 1.5, seed = 3 } = {}) {
-  const r = rng(seed);
-  const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, yaw = Math.atan2(ux, uz) - Math.PI / 2;
-  const courses = Math.round(height / 0.38);
-  for (let row = 0; row < courses; row++) {
-    let d = (row % 2) * 0.35;
-    while (d < len) {
-      const w = Math.min(0.55 + r() * 0.6, len - d);
-      const h = 0.34 + r() * 0.08, shade = 180 + Math.floor(r() * 40);
-      const col = `rgb(${shade + 10},${shade},${Math.floor(shade * 0.82)})`;
-      const m = d + w / 2;
-      kit.box([x0 + ux * m, row * 0.38 + h / 2, z0 + uz * m], [w - 0.04, h, 0.55 + r() * 0.08], col, { rot: [0, yaw, 0] });
-      d += w;
-    }
-  }
-  kit.box([(x0 + x1) / 2, courses * 0.38 + 0.06, (z0 + z1) / 2], [len, 0.12, 0.66], '#c8bca0', { rot: [0, yaw, 0] });
-}
 
-/** A pile of fishing net, a heap with a float or two in it. */
-function netPile(kit, x, z, { color = '#3a6a4a' } = {}) {
-  kit.sphere([x, 0.18, z], 0.7, color, { scale: [1, 0.32, 0.8] });
-  kit.sphere([x + 0.3, 0.32, z - 0.1], 0.4, '#2a5a3a', { scale: [1, 0.5, 1] });
-  kit.sphere([x - 0.35, 0.38, z + 0.2], 0.12, ORANGE, { finish: 'shiny' });
-}
 
 // ———————————————————————————————————————————————— 1. the harbor
 
@@ -392,24 +333,24 @@ function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
   stamps.building('lighthouse', 26, 62, { yaw: Math.PI, scale: 6, y: 0.3 });
 
   // His father's shop: the floats hung across the front, orange, the second house along.
-  floats(kit, -31, -24, 2.6, -10.6, { count: 9 });
-  floats(kit, -30, -25, 1.9, -10.6, { count: 6, color: '#2a8ac8' });
+  floats(stamps, -31, -24, 2.6, -10.6, { count: 9 });
+  floats(stamps, -30, -25, 1.9, -10.6, { count: 6, color: '#2a8ac8' });
   kit.box([-27, 0.45, -9.8], [2.2, 0.9, 0.8], '#6a4a2a');
   for (let i = 0; i < 6; i++) kit.sphere([-27.8 + i * 0.32, 1.02, -9.8], 0.13, i % 2 ? ORANGE : '#f0e8d8', { finish: 'shiny' });
   add(sign(GFX, ['大城浮玉店'], 0.6, 2.2, [-23.6, 2.4, -10.9], { paper: '#f0e6d0', ink: '#2a1a10' }));
 
   // The izakaya's lanterns, the street lamps, the vending machine, a yatai, the crates and the nets.
-  for (const dx of [-2.2, 2.2]) lamp(paperLantern(kit, -18 + dx, 2.7, -10.7), '#ff7040', { power: 2.2, reach: 7, flicker: 0.15 });
-  for (const x of [-32, -20, -8, 4]) lamp(streetLamp(kit, x, -9.2, { yaw: 0 }), '#ffc080', { power: 3.2, reach: 13 });
-  lamp(streetLamp(kit, 14.6, 6.5, { yaw: -Math.PI / 2 }), '#ffc080', { power: 3, reach: 13 });
+  for (const dx of [-2.2, 2.2]) lamp(paperLantern(stamps, -18 + dx, 2.7, -10.7), '#ff7040', { power: 2.2, reach: 7, flicker: 0.15 });
+  for (const x of [-32, -20, -8, 4]) lamp(streetLamp(stamps, x, -9.2, { yaw: 0 }), '#ffc080', { power: 3.2, reach: 13 });
+  lamp(streetLamp(stamps, 14.6, 6.5, { yaw: -Math.PI / 2 }), '#ffc080', { power: 3, reach: 13 });
   add(prop(GFX, 'vending', -4.6, -10.4, {}).group);
   lamp([-4.6, 1.2, -9.6], '#e8f4ff', { power: 1.4, reach: 5, flicker: 0.03 });
   add(prop(GFX, 'stall', 8.5, -6.5, { yaw: -0.5 }).group);
-  crates(kit, -8.5, 5.6, { count: 5 });
-  crates(kit, 10.5, 3.2, { yaw: 0.5, count: 3 });
-  crates(kit, -15.5, 6.6, { yaw: -0.2, count: 4, color: '#c84a3a' });
-  netPile(kit, 12.5, 6.2);
-  netPile(kit, -20, 6.8, { color: '#4a5a8a' });
+  crates(stamps, -8.5, 5.6, { count: 5 });
+  crates(stamps, 10.5, 3.2, { yaw: 0.5, count: 3 });
+  crates(stamps, -15.5, 6.6, { yaw: -0.2, count: 4, color: '#c84a3a' });
+  netPile(stamps, 12.5, 6.2);
+  netPile(stamps, -20, 6.8, { color: '#4a5a8a' });
   add(prop(GFX, 'bench', -12.5, -8.6, { yaw: 0 }).group);
   // The trees behind the town, and the hills (the ocean's sky has the rest).
   for (const [x, z, s, kind] of [[-42, -8, 8, 'pine'], [-36, -36, 9, 'fukugi'], [-16, -38, 10, 'banyan'], [4, -38, 9, 'fukugi'], [20, -34, 8, 'pine'], [18, -8, 7, 'pine']]) stamps.tree(kind, x, z, { size: s, seed: x, yaw: x });
@@ -469,7 +410,7 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   for (let i = 0; i < 8; i++) kit.box([-6.2 + i * 0.34, 2.55, back + 0.03], [0.26, 0.46, 0.03], '#e8d8b0');
 
   // The makiwara along the left wall, the weights and jars for hojo undo, the drum in the corner.
-  for (const z of [-3, 0, 3]) makiwara(kit, -6.35, z, { yaw: Math.PI / 2 });
+  for (const z of [-3, 0, 3]) makiwara(stamps, -6.35, z, { yaw: Math.PI / 2 });
   for (const [z, s] of [[4.3, 1], [4.85, 0.9], [5.35, 1.05]]) {
     kit.cyl([-6.4, 0.24 * s, z], [0.13 * s, 0.17 * s], 0.48 * s, '#8a5a38', { segments: 12 });
     kit.cyl([-6.4, 0.5 * s, z], 0.1 * s, 0.06, '#6a4228', { segments: 12 });
@@ -485,7 +426,7 @@ function dojo({ GFX, kit, flat, stamps, add, lamp }) {
   // The lamps hung from the beams: paper, warm.
   for (const x of [-3.4, 3.4]) for (const z of [-2.6, 2.6]) {
     flat.beam([x, H - 0.3, z], [x, 3.35, z], 0.01, '#141210');
-    lamp(paperLantern(flat, x, 3.1, z, { color: '#fff0d0', size: 0.9 }), '#ffe0b0', { power: 2.2, reach: 9, flicker: 0.04 });
+    lamp(paperLantern(stamps, x, 3.1, z, { color: '#fff0d0', size: 0.9 }), '#ffe0b0', { power: 2.2, reach: 9, flicker: 0.04 });
   }
 }
 
@@ -596,7 +537,7 @@ function alley({ GFX, kit, flat, stamps, add, lamp, live }) {
   for (const x of [-24, 0, 24]) { stamps.building('danchi', x, -38, {}); stamps.building('danchi', x + 12, 38, { yaw: Math.PI }); }
   // The poles and the wires strung across, the way Tokyo does it.
   const poles = [];
-  for (let x = -40; x <= 40; x += 10) poles.push([utilityPole(kit, x, -6.4), utilityPole(kit, x + 5, 6.4)]);
+  for (let x = -40; x <= 40; x += 10) poles.push([utilityPole(stamps, x, -6.4), utilityPole(stamps, x + 5, 6.4)]);
   for (let i = 0; i < poles.length; i++) {
     const [a, b] = poles[i];
     wire(kit, a[1], b[0], 0.6);
@@ -604,8 +545,8 @@ function alley({ GFX, kit, flat, stamps, add, lamp, live }) {
     if (poles[i + 1]) { wire(kit, a[0], poles[i + 1][0][0], 0.5); wire(kit, b[1], poles[i + 1][1][1], 0.5); wire(kit, a[2], poles[i + 1][0][2], 0.4); }
   }
   // The izakaya lanterns, red.
-  A.forEach((type, i) => { if (type === 'izakaya') for (const dx of [-2, 2]) lamp(paperLantern(flat, -36 + i * 9 + dx, 2.4, -6.7, { color: '#ff3a2a' }), '#ff5030', { power: 1.8, reach: 7, flicker: 0.15 }); });
-  B.forEach((type, i) => { if (type === 'izakaya') for (const dx of [-2, 2]) lamp(paperLantern(flat, -36 + i * 9 + dx, 2.4, 6.7, { color: '#ff3a2a' }), '#ff5030', { power: 1.8, reach: 7, flicker: 0.15 }); });
+  A.forEach((type, i) => { if (type === 'izakaya') for (const dx of [-2, 2]) lamp(paperLantern(stamps, -36 + i * 9 + dx, 2.4, -6.7, { color: '#ff3a2a' }), '#ff5030', { power: 1.8, reach: 7, flicker: 0.15 }); });
+  B.forEach((type, i) => { if (type === 'izakaya') for (const dx of [-2, 2]) lamp(paperLantern(stamps, -36 + i * 9 + dx, 2.4, 6.7, { color: '#ff3a2a' }), '#ff5030', { power: 1.8, reach: 7, flicker: 0.15 }); });
   // The vending machines, glowing, and a yatai, and what the night leaves out.
   for (const [x, z, yaw] of [[-5.2, -6.3, 0], [-4.2, -6.3, 0], [7.4, 6.3, Math.PI], [-16, 6.3, Math.PI], [19, -6.3, 0]]) {
     add(prop(GFX, 'vending', x, z, { yaw }).group);
@@ -613,7 +554,7 @@ function alley({ GFX, kit, flat, stamps, add, lamp, live }) {
   }
   add(prop(GFX, 'stall', 12, -4.4, { yaw: 0.3 }).group);
   for (const [x, z] of [[-9, -6.2], [-8.4, -6.5], [3, 6.3], [26, -6.4]]) kit.sphere([x, 0.3, z], 0.34, '#141418', { finish: 'shiny', scale: [1, 0.85, 1] });
-  for (const [x, z] of [[14.5, 6.2], [-22, -6.2]]) crates(kit, x, z, { count: 3, color: '#d8b020' });
+  for (const [x, z] of [[14.5, 6.2], [-22, -6.2]]) crates(stamps, x, z, { count: 3, color: '#d8b020' });
   // Every fourth sign is on the blink, the way a cheap neon tube goes.
   const blinking = add(blink.build({ name: 'alley blink', castShadow: false }));
   live.push((dt, time) => { blinking.visible = Math.sin(time * 9.1) * Math.sin(time * 2.3) > -0.55; });
@@ -716,8 +657,8 @@ function forest({ GFX, kit, flat, stamps, add, lamp, live }) {
     stamps.tree('boulder', Math.sin(a) * 3.6, -12.8 + Math.cos(a) * 3.2, { size: 0.6 + r() * 0.6, seed: i % 4, yaw: a * 3 });
   }
   // The torii where the path comes in, and the lanterns along it.
-  torii(kit, 0, 10.5, { size: 1.05 });
-  for (const z of [8.4, 12.6]) for (const x of [-2.4, 2.4]) lamp(stoneLantern(kit, x, z, { lit: '#ffb060' }), '#ffb070', { power: 1.3, reach: 6, flicker: 0.2 });
+  torii(stamps, 0, 10.5, { size: 1.05 });
+  for (const z of [8.4, 12.6]) for (const x of [-2.4, 2.4]) lamp(stoneLantern(stamps, x, z, { lit: '#ffb060' }), '#ffb070', { power: 1.3, reach: 6, flicker: 0.2 });
   flat.slab(-1, 0, 8, 1, 0.02, 30, '#a89068');
   // The hermit's hut, raised off the ground, thatched.
   const hx = -10.5, hz = -3.5;
@@ -727,7 +668,7 @@ function forest({ GFX, kit, flat, stamps, add, lamp, live }) {
   kit.box([hx - 1.5, 1.55, hz], [0.08, 1.9, 3.0], '#8a6a40');
   kit.cone([hx, 3.4, hz], 2.75, 1.9, '#9a8452', { segments: 4, rot: [0, Math.PI / 4, 0] });
   kit.box([hx + 2.2, 0.3, hz + 0.4], [1, 0.12, 0.5], '#6a4a2a');
-  makiwara(kit, hx + 3.6, hz + 2.6, { yaw: Math.PI / 2 + 0.5 });
+  makiwara(stamps, hx + 3.6, hz + 2.6, { yaw: Math.PI / 2 + 0.5 });
   // The utaki: the sacred stones, an offering bowl.
   for (const [x, z, s] of [[8.8, -5.2, 0.9], [9.4, -4.4, 0.6], [8.2, -4.3, 0.5]]) stamps.tree('boulder', x, z, { size: s, seed: 1, yaw: s * 9 });
   kit.cyl([8.6, 0.08, -3.6], [0.22, 0.16], 0.16, '#d8d0c0', { segments: 12 });
@@ -745,27 +686,27 @@ function home({ GFX, kit, flat, stamps, add, lamp }) {
   stamps.building('machiya', 0, -13.5, { scale: 5.6, variant: 1 });
   kit.slab(-5.4, 0, -8.4, 5.4, 0.48, -7.0, '#8a6440');
   for (const x of [-5.2, -1.8, 1.8, 5.2]) kit.box([x, 1.8, -7.1], [0.16, 2.8, 0.16], '#5a3a22');
-  floats(kit, -5.2, 5.2, 3.0, -7.1, { count: 13 });
+  floats(stamps, -5.2, 5.2, 3.0, -7.1, { count: 13 });
   add(sign(GFX, ['大城道場'], 0.5, 1.9, [-6.2, 1.5, -7.6], { paper: '#f4ecd8', ink: '#141010' }));
   kit.box([-6.2, 1.5, -7.66], [0.6, 2.0, 0.08], '#4a2e18');
   add(sign(GFX, ['開手'], 1.4, 0.7, [0, 3.7, -7.42], { w: 512, h: 256, vertical: false, paper: '#f4ecd8', ink: '#1a1410', size: 0.7, border: '#5a3a22' }));
   // The coral walls round the yard, the gate with its shisa, his and hers.
-  coralWall(kit, -12.5, -18, -12.5, -1.6, { seed: 3 });
-  coralWall(kit, -12.5, 2.6, -12.5, 11.4, { seed: 5 });
-  coralWall(kit, 12.5, -18, 12.5, 11.4, { seed: 7 });
-  for (const z of [-1.3, 2.3]) kit.box([-12.5, 0.9, z], [0.8, 1.8, 0.8], '#c8bca0');
-  shisa(kit, -12.5, 1.8, -1.3, { yaw: -Math.PI / 2, open: true });
-  shisa(kit, -12.5, 1.8, 2.3, { yaw: -Math.PI / 2, open: false });
+  coralWall(stamps, -12.5, -18, -12.5, -1.6, { seed: 3 });
+  coralWall(stamps, -12.5, 2.6, -12.5, 11.4, { seed: 5 });
+  coralWall(stamps, 12.5, -18, 12.5, 11.4, { seed: 7 });
+  for (const z of [-1.3, 2.3]) gatepost(stamps, -12.5, z);
+  shisa(stamps, -12.5, 1.8, -1.3, { yaw: -Math.PI / 2, open: true });
+  shisa(stamps, -12.5, 1.8, 2.3, { yaw: -Math.PI / 2, open: false });
   // The trees: fukugi along the walls, pines over the sea, the cherry in bloom by the veranda.
   for (let z = -16; z <= 8; z += 4) for (const x of [-15.5, 15.5]) stamps.tree('fukugi', x, x < 0 ? z : z + 2, { size: 8 + Math.abs(z % 3), seed: z / 4 + (x > 0 ? 1 : 0), yaw: z + x });
   for (const [x, z, s] of [[-14, 10.4, 7], [14.5, 10.2, 8], [22, 6, 9], [-24, 7, 8]]) stamps.tree('pine', x, z, { size: s, seed: Math.round(x) });
   stamps.tree('cherry', -8.6, -6.2, { size: 6, seed: 5 });
   stamps.tree('cherry', 8.8, -9, { size: 5.4, seed: 9 });
   // The lanterns along the path, the makiwara in the yard, a bench to watch the sea from.
-  for (const x of [-3, 3]) lamp(stoneLantern(kit, x, -5.6, { lit: '#ffb060' }), '#ffa860', { power: 1.6, reach: 7, flicker: 0.2 });
-  for (const x of [-3.6, 3.6]) lamp(paperLantern(kit, x, 2.9, -7.2, { color: ORANGE }), '#ff9a50', { power: 1.8, reach: 8, flicker: 0.12 });
-  makiwara(kit, 8, -3.8, { yaw: -Math.PI / 2 });
-  makiwara(kit, 8, -1.8, { yaw: -Math.PI / 2 });
+  for (const x of [-3, 3]) lamp(stoneLantern(stamps, x, -5.6, { lit: '#ffb060' }), '#ffa860', { power: 1.6, reach: 7, flicker: 0.2 });
+  for (const x of [-3.6, 3.6]) lamp(paperLantern(stamps, x, 2.9, -7.2, { color: ORANGE }), '#ff9a50', { power: 1.8, reach: 8, flicker: 0.12 });
+  makiwara(stamps, 8, -3.8, { yaw: -Math.PI / 2 });
+  makiwara(stamps, 8, -1.8, { yaw: -Math.PI / 2 });
   add(prop(GFX, 'bench', 0, 10.4, { yaw: Math.PI }).group);
   flat.slab(-13, 0, -0.6, -6, 0.015, 1.6, '#c8bca8');
 }
