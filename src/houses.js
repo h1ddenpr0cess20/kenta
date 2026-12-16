@@ -65,8 +65,8 @@ function windowBody(m, u, y, w, h, { kind = 'sash', frame = TIMBER, sill = true,
   bx(m, 'trim', x0, y0, -0.05, x1, y1, -0.04, '#1d1a18', { skip: ['bottom', 'back'] });
   bx(m, 'trim', x0 - t, y1, -0.02, x1 + t, y1 + t, 0.05, frame);
   bx(m, 'trim', x0 - t, y0 - t, -0.02, x1 + t, y0, 0.05, frame);
-  bx(m, 'trim', x0 - t, y0, -0.02, x0, y1, 0.05, frame);
-  bx(m, 'trim', x1, y0, -0.02, x1 + t, y1, 0.05, frame);
+  bx(m, 'trim', x0 - t, y0, -0.02, x0, y1, 0.05, frame, { skip: ['bottom', 'top'] });
+  bx(m, 'trim', x1, y0, -0.02, x1 + t, y1, 0.05, frame, { skip: ['bottom', 'top'] });
   if (sill) bx(m, 'stone', x0 - t - 0.04, y0 - t - 0.05, -0.02, x1 + t + 0.04, y0 - t, 0.1, '#d8d2c4');
   if (kind === 'shoji') {
     bx(m, 'cloth', x0, y0, -0.02, x1, y1, -0.01, PAPER);
@@ -83,7 +83,8 @@ function windowBody(m, u, y, w, h, { kind = 'sash', frame = TIMBER, sill = true,
     bx(m, 'trim', x0, (y0 + y1) / 2 - 0.02, 0, x1, (y0 + y1) / 2 + 0.02, 0.02, frame);
     return;
   }
-  bx(m, 'glass', x0, y0, -0.035, x1, y1, -0.025, GLASS);
+  // The pane alone, no edges: they would lie in the faces of the bars and the mullion.
+  bx(m, 'glass', x0, y0, -0.035, x1, y1, -0.025, GLASS, { skip: ['bottom', 'top', 'left', 'right'] });
   if (kind === 'jalousie') {
     for (let yy = y0 + 0.06; yy < y1 - 0.02; yy += 0.1) {
       m.quad('glass', [x0, yy - 0.035, 0.02], [x1, yy - 0.035, 0.02], [x1, yy + 0.035, -0.02], [x0, yy + 0.035, -0.02], '#5d7078');
@@ -168,7 +169,10 @@ function tileHip(m, x0, z0, x1, z1, yEave, yRidge, { over = 0.6, shisa = true, r
   // Hips and ridge: a thick roll of mortar capped with tile.
   const cap = (p, q) => {
     m.beam('plaster', [p[0], p[1] + 0.06, p[2]], [q[0], q[1] + 0.06, q[2]], 0.2, MORTAR);
-    m.beam('tile', [p[0], p[1] + 0.15, p[2]], [q[0], q[1] + 0.15, q[2]], 0.1, '#c0573a');
+    // The tile stops just short of the mortar's ends, or its end faces would lie in the mortar's.
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), k = Math.min(0.02, L / 4) / L;
+    const P = [0, 1, 2].map((i) => p[i] + (q[i] - p[i]) * k), Q = [0, 1, 2].map((i) => q[i] - (q[i] - p[i]) * k);
+    m.beam('tile', [P[0], P[1] + 0.15, P[2]], [Q[0], Q[1] + 0.15, Q[2]], 0.1, '#c0573a');
   };
   cap([X0, yo, Z1], wide ? Ra : Rb);
   cap([X1, yo, Z1], Rb);
@@ -224,7 +228,7 @@ function shisaAt(m, x, y, z, s = 0.8, yaw = 0) {
       m.sphere('tile', Math.cos(a) * 0.17, 0.6 + Math.sin(a) * 0.15, 0.0, 0.06, 0.06, 0.05, dark, { detail: 0 });
     }
     m.box('tile', -0.08, 0.5, 0.16, 0.08, 0.58, 0.22, '#5a1c10');
-    m.box('tile', -0.09, 0.47, 0.13, 0.09, 0.51, 0.22, clay);
+    m.box('tile', -0.09, 0.47, 0.13, 0.09, 0.51, 0.225, clay);
     for (const sx of [-1, 1]) m.sphere('tile', sx * 0.055, 0.66, 0.18, 0.035, 0.035, 0.03, '#f2e5c8', { detail: 0 });
     m.beam('tile', [0, 0.18, -0.2], [0, 0.42, -0.28], 0.06, dark);
     m.sphere('tile', 0, 0.46, -0.28, 0.07, 0.06, 0.06, dark, { detail: 0 });
@@ -242,7 +246,8 @@ function flowerBlock(m, u0, u1, y0, y1, z, col = '#e7e1d4') {
     const cu = u0 + (i + 0.5) * du, cv = y0 + (j + 0.5) * dv, r = Math.min(du, dv) * 0.3;
     for (let k = 0; k < 4; k++) {
       const a0 = (k / 4) * TAU + TAU / 8, a1 = ((k + 1) / 4) * TAU + TAU / 8;
-      m.beam('plaster', [cu + Math.cos(a0) * r, cv + Math.sin(a0) * r, z], [cu + Math.cos(a1) * r, cv + Math.sin(a1) * r, z], 0.03, col);
+      // (Plain, like the block: in plaster each segment's grain would flicker through its neighbor's where they meet.)
+      m.beam('plain', [cu + Math.cos(a0) * r, cv + Math.sin(a0) * r, z], [cu + Math.cos(a1) * r, cv + Math.sin(a1) * r, z], 0.03, col);
     }
   }
 }
@@ -252,10 +257,11 @@ function rollShutter(m, u0, u1, y0, y1, open = 0, col = '#9ea3a3') {
   bx(m, 'metal', u0 - 0.05, y1, -0.02, u1 + 0.05, y1 + 0.32, 0.22, '#8c9191');
   const bottom = y0 + (y1 - y0) * open;
   if (bottom < y1 - 0.02) {
-    for (let y = bottom; y < y1 - 0.01; y += 0.075) bx(m, 'metal', u0, y, -0.03, u1, Math.min(y1, y + 0.07), 0.0, col);
-    bx(m, 'metal', u0, bottom - 0.02, -0.03, u1, bottom + 0.03, 0.02, '#6e7272');
+    // The slats stand just out from the wall (in its face they would flicker through it), in the guides' channel.
+    for (let y = bottom; y < y1 - 0.01; y += 0.075) bx(m, 'metal', u0, y, 0.01, u1, Math.min(y1, y + 0.07), 0.035, col);
+    bx(m, 'metal', u0 + 0.01, bottom - 0.02, 0.0, u1 - 0.01, bottom + 0.03, 0.05, '#6e7272');
   }
-  for (const u of [u0, u1]) bx(m, 'metal', u - 0.04, y0, -0.03, u + 0.04, y1, 0.04, '#7d8282');
+  for (const u of [u0, u1]) bx(m, 'metal', u - 0.04, y0, -0.03, u + 0.04, y1 + 0.02, 0.06, '#7d8282');
 }
 
 /** A cloth awning (in a face's frame) over u0..u1, from the wall at y out `out`, striped. */
@@ -311,9 +317,12 @@ function walls(m, mat, x0, z0, x1, z1, y0, y1, col, open = []) {
   if (!open.includes('right')) bx(m, mat, x1 - t, y0, z0, x1, y1, z1, col);
 }
 
-/** A corner post and a beam frame (in timber) at the corners of x0..x1, z0..z1 from y0 to y1. */
+/**
+ * A corner post (in timber) at the corners of x0..x1, z0..z1 from y0 to just under y1 (its top in the walls' top
+ * would flicker through it).
+ */
 function posts(m, x0, z0, x1, z1, y0, y1, col = TIMBER) {
-  for (const x of [x0, x1]) for (const z of [z0, z1]) bx(m, 'timber', x - 0.1, y0, z - 0.1, x + 0.1, y1, z + 0.1, col);
+  for (const x of new Set([x0, x1])) for (const z of new Set([z0, z1])) bx(m, 'timber', x - 0.1, y0, z - 0.1, x + 0.1, y1 - 0.01, z + 0.1, col);
 }
 
 /** A rooftop water tank on legs, the kind every concrete house in Okinawa carries. */
@@ -367,7 +376,8 @@ function shopHouse(m, variant) {
   // Ground floor: posts and a shop front; block piers if it was rebuilt in block.
   walls(m, 'plain', x0, z0, x1, z1, 0.25, floor2, block ? '#cfc9bc' : wall, ['front']);
   if (block) for (const x of [x0 + 0.25, x1 - 0.25]) bx(m, 'plain', x - 0.25, 0.25, z1 - 0.3, x + 0.25, floor2, z1, '#cfc9bc');
-  else posts(m, x0 + 0.1, z1 - 0.1, x1 - 0.1, z1 - 0.1, 0.25, floor2);
+  // (Set a little out of the walls' corners, so no face of theirs lies in a wall's.)
+  else posts(m, x0 + 0.07, z1 - 0.07, x1 - 0.07, z1 - 0.07, 0.25, floor2);
   // The floor between, a beam along the front.
   bx(m, 'timber', x0 - 0.05, floor2 - 0.25, z1 - 0.25, x1 + 0.05, floor2 + 0.05, z1 + 0.05, TIMBER_DARK);
   face(m, box, 'front', (w) => {
@@ -377,15 +387,15 @@ function shopHouse(m, variant) {
       rollShutter(m, 0.4, 2.9, 0.25, 2.75, 0.15);
       // Behind the open one, the shop: glass doors.
       bx(m, 'glass', -2.9, 0.25, -0.25, 0.2, 2.4, -0.22, GLASS);
-      for (const u of [-2.1, -1.35, -0.6]) bx(m, 'metal', u - 0.03, 0.25, -0.24, u + 0.03, 2.4, -0.18, '#9a9d98');
+      for (const u of [-2.1, -1.35, -0.6]) bx(m, 'metal', u - 0.03, 0.25, -0.24, u + 0.03, 2.43, -0.18, '#9a9d98');
     } else {
       // Sliding glazed shop doors in timber, and a display window each side.
       for (let i = 0; i < 4; i++) {
         const a = -1.6 + i * 0.8;
         bx(m, 'timber', a, 0.25, -0.14, a + 0.8, 2.45, -0.08, TIMBER);
-        bx(m, 'glass', a + 0.07, 0.75, -0.08, a + 0.73, 2.38, -0.07, GLASS);
+        bx(m, 'glass', a + 0.07, 0.75, -0.08, a + 0.73, 2.38, -0.07, GLASS, { skip: ['bottom', 'left', 'right'] });
         bx(m, 'wood', a + 0.07, 0.3, -0.08, a + 0.73, 0.7, -0.06, TIMBER_PALE);
-        for (const yy of [1.3, 1.85]) bx(m, 'timber', a + 0.07, yy - 0.015, -0.08, a + 0.73, yy + 0.015, -0.05, TIMBER);
+        for (const yy of [1.3, 1.85]) bx(m, 'timber', a + 0.07, yy - 0.015, -0.075, a + 0.73, yy + 0.015, -0.05, TIMBER);
       }
       bx(m, 'timber', -1.65, 2.45, -0.18, 1.65, 2.6, 0.0, TIMBER_DARK);
       for (const s of [-1, 1]) windowIn(m, s * 2.6, 1.45, 1.3, 1.5, { kind: 'koshi', sill: false, cols: 2, rows: 1 });
@@ -393,10 +403,10 @@ function shopHouse(m, variant) {
       bx(m, 'plain', -3.5, 2.6, -0.18, 3.5, floor2 - 0.25, -0.12, wall);
     }
     pent(m, -3.75, 3.75, floor2 + 0.15, 1.15, 0.45);
-    signboard(m, 0, floor2 + 0.75, 2.6, 0.55, dye, 0.05);
+    signboard(m, 0, floor2 + 0.75, 2.6, 0.55, dye, 0.045);
   });
   // Upstairs: timber-framed plaster, windows each face.
-  walls(m, 'plain', x0, z0, x1, z1, floor2, top, wall);
+  walls(m, 'plain', x0, z0, x1, z1, floor2, top - 0.02, wall);
   posts(m, x0, z0, x1, z1, floor2, top);
   bx(m, 'timber', x0 - 0.08, top - 0.22, z0 - 0.08, x1 + 0.08, top, z1 + 0.08, TIMBER_DARK);
   face(m, box, 'front', () => {
@@ -415,7 +425,7 @@ function shopHouse(m, variant) {
   face(m, box, 'back', () => {
     windowIn(m, -1.4, floor2 + 1.35, 1.2, 1.0, { kind: 'sash' });
     windowIn(m, 1.6, 1.5, 0.9, 1.0, { kind: 'jalousie' });
-    bx(m, 'wood', -0.4, 0.25, -0.05, 0.4, 2.2, 0.0, TIMBER);
+    bx(m, 'wood', -0.4, 0.25, 0.0, 0.4, 2.2, 0.05, TIMBER);
     acUnit(m, 1.5, 0.3, 0.2);
   });
   tileHip(m, x0, z0, x1, z1, top, top + 1.7, { over: 0.65 });
@@ -428,13 +438,14 @@ function oldHouse(m, variant) {
   plinth(m, x0, z0, x1, z1, floor, CORAL);
   // The veranda: boards on posts, the deep eave's posts at its edge.
   const vz = z1 + 1.2;
-  bx(m, 'wood', x0, floor - 0.1, z1, x1, floor, vz, TIMBER_PALE);
+  // (From the plinth's edge: over it, the boards' top would lie in the plinth's.)
+  bx(m, 'wood', x0, floor - 0.1, z1 + 0.08, x1, floor, vz, TIMBER_PALE);
   for (let x = x0 + 0.1; x < x1; x += 0.9) bx(m, 'timber', x - 0.05, 0, vz - 0.12, x + 0.05, floor - 0.1, vz - 0.02, TIMBER_DARK);
   bx(m, 'stone', -1.0, 0, vz, 1.0, 0.25, vz + 0.45, STONE);
-  for (const x of [x0 + 0.08, -1.3, 1.3, x1 - 0.08]) bx(m, 'timber', x - 0.08, floor, vz - 0.2, x + 0.08, eave, vz - 0.04, TIMBER);
+  for (const x of [x0 + 0.08, -1.3, 1.3, x1 - 0.08]) bx(m, 'timber', x - 0.08, floor, vz - 0.2, x + 0.08, eave - 0.01, vz - 0.04, TIMBER);
   bx(m, 'timber', x0 - 0.1, eave - 0.25, vz - 0.22, x1 + 0.1, eave, vz - 0.02, TIMBER_DARK);
   // Walls: board below, plaster above, in a timber frame; the front all sliding doors.
-  walls(m, 'plain', x0, z0, x1, z1, floor, eave, PAINT[(variant + 2) % PAINT.length], ['front']);
+  walls(m, 'plain', x0, z0, x1, z1, floor, eave - 0.02, PAINT[(variant + 2) % PAINT.length], ['front']);
   for (const which of ['left', 'right', 'back']) face(m, box, which, (w) => {
     bx(m, 'siding', -w / 2, floor, 0.0, w / 2, floor + 1.0, 0.04, '#7a5a40');
     bx(m, 'timber', -w / 2, floor + 1.0, 0.0, w / 2, floor + 1.08, 0.06, TIMBER_DARK);
@@ -448,7 +459,7 @@ function oldHouse(m, variant) {
       bx(m, 'timber', a, floor, -0.15, a + 0.9, eave - 0.3, -0.1, TIMBER);
       if (open) {
         bx(m, 'trim', a + 0.05, floor, -1.5, a + 0.85, eave - 0.35, -1.45, '#2c2420');
-        bx(m, 'cloth', a, floor - 0.02, -1.5, a + 0.9, floor + 0.04, -0.12, '#b8b07a');
+        bx(m, 'cloth', a, floor - 0.02, -1.47, a + 0.9, floor + 0.04, -0.16, '#b8b07a');
         bx(m, 'trim', a, floor + 0.04, -1.5, a + 0.9, eave - 0.32, -1.48, '#2c2420', { skip: ['bottom', 'front', 'back'] });
         continue;
       }
@@ -457,7 +468,8 @@ function oldHouse(m, variant) {
       for (let k = 1; k < 4; k++) bx(m, 'trim', a + 0.06 + k * 0.195 - 0.01, floor + 0.35, -0.09, a + 0.06 + k * 0.195 + 0.01, eave - 0.36, -0.08, TIMBER);
       for (let k = 1; k < 5; k++) bx(m, 'trim', a + 0.06, floor + 0.35 + k * 0.4 - 0.01, -0.09, a + 0.84, floor + 0.35 + k * 0.4 + 0.01, -0.08, TIMBER);
     }
-    bx(m, 'timber', -3.7, eave - 0.32, -0.2, 3.7, eave, 0.0, TIMBER_DARK);
+    // The lintel, a little past the walls' faces at each end and before them.
+    bx(m, 'timber', -3.75, eave - 0.32, -0.2, 3.75, eave, 0.03, TIMBER_DARK);
     // The storm-shutter boxes at each end.
     for (const s of [-1, 1]) bx(m, 'wood', s * 3.7 - 0.25, floor + 0.2, -0.05, s * 3.7 + 0.25, eave - 0.3, 0.3, '#6a4c36');
   });
@@ -470,7 +482,7 @@ function blockHouse(m, variant) {
   const x0 = -3.5, x1 = 3.5, z0 = -3.9, z1 = 2.6, box = { x0, x1, z0, z1 };
   const col = PAINT[(variant + 3) % PAINT.length], floor2 = 3.0, top = 5.9;
   plinth(m, x0, z0, x1, z1, 0.2, CONCRETE);
-  walls(m, 'plain', x0, z0, x1, z1, 0.2, top, col);
+  walls(m, 'plain', x0, z0, x1, z1, 0.2, top - 0.01, col);
   // The slab between floors, showing as a band, and the eave-hood over each window.
   bx(m, 'plain', x0 - 0.12, floor2 - 0.1, z0 - 0.12, x1 + 0.12, floor2 + 0.12, z1 + 0.12, '#d6d0c2');
   face(m, box, 'front', () => {
@@ -482,7 +494,7 @@ function blockHouse(m, variant) {
     bx(m, 'stone', 1.0, 0, 0, 2.4, 0.2, 0.5, CONCRETE);
     bx(m, 'plain', 1.0, 2.35, 0, 2.4, 2.45, 0.6, '#d6d0c2');
     awning(m, -3.1, 0.5, 2.75, 1.1, [DYE[variant % 4], '#ece8dc']);
-    signboard(m, -1.3, 2.75 + 0.05, 2.4, 0.3, '#f2efe4', 0.03);
+    signboard(m, -1.3, 2.75 + 0.05, 2.4, 0.3, '#f2efe4', 0.035);
     // Upstairs: a balcony behind a flower-block screen, jalousie windows over it.
     bx(m, 'plain', -3.4, floor2, 0, 3.4, floor2 + 0.12, 1.0, '#d6d0c2');
     flowerBlock(m, -3.3, 3.3, floor2 + 0.12, floor2 + 1.05, 0.92, '#ebe5d8');
@@ -494,6 +506,8 @@ function blockHouse(m, variant) {
   });
   for (const which of ['left', 'right', 'back']) face(m, box, which, () => {
     for (const [u, y] of [[-1.4, 1.5], [1.4, floor2 + 1.45]]) {
+      // (Not downstairs on the right, where the stair stands solid against the wall.)
+      if (which === 'right' && y < floor2) continue;
       windowIn(m, u, y, 1.2, 1.0, { kind: 'jalousie', frame: '#9aa09c' });
       bx(m, 'plain', u - 0.75, y + 0.65, 0, u + 0.75, y + 0.72, 0.3, '#d6d0c2');
     }
@@ -515,7 +529,7 @@ function blockHouse(m, variant) {
   waterTank(m, -1.8, top, -1.8);
   rebar(m, x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, top);
   // A shisa on the parapet over the door.
-  shisaAt(m, 1.7, top + 0.45, z1 - 0.05, 0.6);
+  shisaAt(m, 1.7, top + 0.45, z1 - 0.03, 0.6);
 }
 
 /** The izakaya: timber, a deep tiled roof, lattice doors under a noren, red lanterns, its name on a board. */
@@ -523,7 +537,7 @@ function izakaya(m, variant) {
   const x0 = -3.7, x1 = 3.7, z0 = -3.8, z1 = 2.9, box = { x0, x1, z0, z1 };
   const eave = 3.5;
   plinth(m, x0, z0, x1, z1, 0.3, STONE);
-  walls(m, 'plain', x0, z0, x1, z1, 0.3, eave, '#e8dcc0', ['front']);
+  walls(m, 'plain', x0, z0, x1, z1, 0.3, eave - 0.02, '#e8dcc0', ['front']);
   posts(m, x0, z0, x1, z1, 0.3, eave, TIMBER_DARK);
   for (const which of ['left', 'right', 'back']) face(m, box, which, (w) => {
     bx(m, 'siding', -w / 2, 0.3, 0, w / 2, 1.4, 0.04, '#54382a');
@@ -549,7 +563,7 @@ function izakaya(m, variant) {
     // The menu board on its stand.
     bx(m, 'wood', 2.3, 0.3, 0.6, 2.9, 1.3, 0.66, TIMBER_DARK);
     bx(m, 'plain', 2.35, 0.55, 0.66, 2.85, 1.25, 0.67, '#22322a');
-    bx(m, 'timber', -3.7, eave - 0.3, -0.2, 3.7, eave, 0.05, TIMBER_DARK);
+    bx(m, 'timber', -3.75, eave - 0.3, -0.2, 3.75, eave, 0.05, TIMBER_DARK);
     // Its name, on a board on the roof's front.
     signboard(m, 0, eave + 0.65, 3.0, 0.7, '#2a1c16', 0.9);
     for (const s of [-1, 1]) bx(m, 'timber', s * 1.3 - 0.05, eave, 0.82, s * 1.3 + 0.05, eave + 0.4, 0.88, TIMBER_DARK);
@@ -562,11 +576,11 @@ function konbini(m) {
   const x0 = -3.6, x1 = 3.6, z0 = -3.3, z1 = 3.2, box = { x0, x1, z0, z1 };
   const top = 3.9;
   bx(m, 'stone', x0 - 0.1, 0, z0 - 0.1, x1 + 0.1, 0.15, z1 + 0.1, CONCRETE);
-  walls(m, 'plain', x0, z0, x1, z1, 0.15, top, '#eeeeea', ['front']);
+  walls(m, 'plain', x0, z0, x1, z1, 0.15, top - 0.01, '#eeeeea', ['front']);
   face(m, box, 'front', () => {
     bx(m, 'glass', -3.5, 0.15, -0.2, 3.5, 2.9, -0.16, '#41545c');
-    for (let u = -3.5; u <= 3.51; u += 1.0) bx(m, 'metal', u - 0.04, 0.15, -0.18, u + 0.04, 2.9, -0.1, '#b8bcbc');
-    bx(m, 'metal', -3.6, 2.9, -0.2, 3.6, 3.0, -0.08, '#b8bcbc');
+    for (let u = -3.5; u <= 3.51; u += 1.0) bx(m, 'metal', u - 0.04, 0.15, -0.18, u + 0.04, 2.95, -0.1, '#b8bcbc');
+    bx(m, 'metal', -3.55, 2.9, -0.2, 3.55, 3.0, -0.08, '#b8bcbc');
     // The doors: a pair of sliding glass leaves, and a mat.
     bx(m, 'metal', -0.9, 0.15, -0.1, 0.9, 2.3, -0.06, '#9aa0a0');
     bx(m, 'glass', -0.85, 0.2, -0.06, 0.85, 2.25, -0.05, '#4a5d66');
@@ -575,9 +589,9 @@ function konbini(m) {
     bx(m, 'glow', -3.5, 2.6, -0.16, 3.5, 2.75, -0.15, '#eef2ea');
     for (const [u, c] of [[-2.6, '#e3cf62'], [-1.6, '#5aa0c8'], [1.6, '#d9824a'], [2.6, '#bd4b4b']]) bx(m, 'plain', u - 0.32, 1.3, -0.16, u + 0.32, 2.1, -0.15, c);
     // The fascia: three bands of color all along, and the store's board over the door.
-    for (const [y, c] of [[3.0, '#1f5c96'], [3.25, '#f3f1ea'], [3.5, '#1f5c96']]) bx(m, 'plain', -3.7, y, -0.05, 3.7, y + 0.25, 0.12, c);
-    bx(m, 'plain', -3.7, 3.22, 0.12, 3.7, 3.28, 0.13, '#5fb2d2');
-    bx(m, 'glow', -1.4, 3.05, 0.12, 1.4, 3.7, 0.16, '#fbfaf4');
+    for (const [y, c] of [[3.0, '#1f5c96'], [3.25, '#f3f1ea'], [3.5, '#1f5c96']]) bx(m, 'plain', -3.72, y, -0.05, 3.72, y + 0.25, 0.12, c);
+    bx(m, 'plain', -3.72, 3.22, 0.12, 3.72, 3.28, 0.13, '#5fb2d2');
+    bx(m, 'glow', -1.4, 3.05, 0.125, 1.4, 3.7, 0.16, '#fbfaf4');
     // Bollards, a trash station, a payphone.
     for (const u of [-3.0, -1.5, 1.5, 3.0]) m.cylinder('metal', u, 0, 0.95, 0.09, 0.09, 0.8, 10, '#e2c23a', { smooth: true });
     bx(m, 'plain', 2.4, 0.15, 0.1, 3.3, 1.1, 0.6, '#3c6e4b');
@@ -587,7 +601,7 @@ function konbini(m) {
   for (const which of ['left', 'right', 'back']) face(m, box, which, () => {
     bx(m, 'plain', -3.0, 3.25, 0, 3.0, 3.5, 0.08, '#1f5c96');
   });
-  face(m, box, 'back', () => { acUnit(m, -2.0, 0.15, 0.25); acUnit(m, -1.1, 0.15, 0.25); bx(m, 'metal', 1.0, 0.15, -0.04, 2.0, 2.2, 0.0, '#9aa0a0'); });
+  face(m, box, 'back', () => { acUnit(m, -2.0, 0.15, 0.25); acUnit(m, -1.1, 0.15, 0.25); bx(m, 'metal', 1.0, 0.15, 0.0, 2.0, 2.2, 0.04, '#9aa0a0'); });
   flatRoof(m, x0, z0, x1, z1, top, '#e8e8e2');
   for (const [x, z] of [[-1.6, -1.6], [0, -1.6], [1.6, -1.6]]) bx(m, 'metal', x - 0.45, top, z - 0.35, x + 0.45, top + 0.7, z + 0.35, '#d4d6d2');
 }

@@ -15,7 +15,8 @@ export function shopfront(m, type, variant) {
   // Foundation, cedar uprights, and a belt of clay tile under the upstairs windows.
   m.box('stone', -0.82, 0, back - 0.02, 0.82, 0.08, front + 0.05, '#978573');
   for (const x of [-0.79, -0.26, 0.26, 0.79]) {
-    timber(x, roof / 2, front + 0.03, 0.045, roof, 0.06);
+    // Just clear of the frame's face, which would flicker through it.
+    timber(x, roof / 2, front + 0.032, 0.045, roof, 0.06);
     timber(x, roof / 2, back - 0.01, 0.045, roof, 0.04);
   }
   for (const y of [floor, roof - 0.055]) timber(0, y, (front + back) / 2, 1.65, 0.05, front - back + 0.08, beam);
