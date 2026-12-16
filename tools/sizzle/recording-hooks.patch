@@ -1,0 +1,38 @@
+diff --git a/src/main.js b/src/main.js
+index 55e20e0..537c5ef 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -587,7 +587,7 @@ async function startFight(cfg) {
+   fight = { cfg, fighters, brain, trails, hitstop: 0, closeness: 0, over: false, tips, tipAt: 0, shownPrompt: null };
+   fight.match = createMatch(fighters, {
+     rounds: cfg.rounds, time: cfg.time, finish: cfg.finish, objective: cfg.objective, intro: cfg.intro, ring: p.def.ring,
+-    cuts: ['bow', CPU_CUTS[cfg.foe.id] ?? 'bow'], cpu: [false, true], emit: onEvent,
++    cuts: [globalThis.__cut0 ?? 'bow', CPU_CUTS[cfg.foe.id] ?? 'bow'], cpu: [!!globalThis.__p1, true], emit: onEvent,
+   });
+   const titles = [cfg.you.title, cfg.foe.title];
+   hud.setup(fighters, cfg.rounds, titles, cfg.names ?? null);
+@@ -811,6 +811,7 @@ function step(dt) {
+   place?.update(dt, time, stage.target);
+   fx.weather(dt, stage.target.x, stage.target.z);
+   stage.shake *= Math.exp(-dt * 14);
++  globalThis.__shot?.(dt);
+ }
+ 
+ function updateStory(dt, menuTook) {
+@@ -841,7 +842,7 @@ function updateFight(dt, menuTook) {
+     let scale = 1;
+     if (fight.hitstop > 0) { fight.hitstop -= dt; scale = 0.04; }
+     const gdtGuess = dt * scale * match.scale;
+-    const intents = [fight.over ? none() : p1.intent(), fight.over ? none() : fight.brain(gdtGuess, fighters[0])];
++    const intents = [fight.over ? none() : (globalThis.__p1 ? globalThis.__p1(gdtGuess, fighters[1]) : p1.intent()), fight.over ? none() : fight.brain(gdtGuess, fighters[0])];
+     const gdt = match.update(dt * scale, intents);
+     fx.update(gdt);
+     fighters.forEach((f, i) => {
+@@ -905,6 +906,6 @@ loading.classList.add('hidden');
+ 
+ // For tests and the curious.
+ globalThis.kenta = {
+-  game, stage, director, talk, save, perf, roster, usePlace, startFight, playStory, freeConfig,
++  game, stage, director, talk, save, perf, cam, fx, hud, sound, preview, createBrain, ACTS, actOf, kentaById, personById, placeById, GFX, bodyFor, roster, usePlace, startFight, playStory, freeConfig,
+   get roaming() { return roaming; }, get fight() { return fight; }, get story() { return story; }, get place() { return place; }, get screen() { return screen; },
+ };
