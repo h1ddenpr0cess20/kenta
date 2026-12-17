@@ -15,8 +15,14 @@ const hz = (midi) => A4 * 2 ** ((midi - 69) / 12);
 
 // ———————————————————————————————————————————————— the instruments
 
-/** Each instrument plays a note: `t` when (seconds, the context's clock), `f` its pitch (Hz), `len` how long, `v` how hard. */
-function instruments(ctx, out, noise) {
+/**
+ * Each instrument plays a note: `t` when (seconds, the context's clock), `f` its pitch (Hz), `len` how long, `v` how hard.
+ * `lite` (a phone) keeps the oscillators a note takes down, the detuned doubles and the highest partials left out,
+ * so the audio thread keeps up and the music doesn't break up.
+ */
+function instruments(ctx, out, noise, lite = false) {
+  /** The first `n` of `list` when lite (all of it otherwise). */
+  const few = (list, n) => (lite ? list.slice(0, n) : list);
   const env = (g, t, a, peak, d, end = 0.0001) => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
@@ -71,7 +77,7 @@ function instruments(ctx, out, noise) {
     /** A hammer on an anvil: a few bright, unharmonic partials that ring, and the hit. */
     anvil(t, f = 1150, len = 1.4, v = 1) {
       const g = gain(); g.gain.value = 0.11 * v;
-      for (const [r, a, d] of [[1, 1, len], [2.76, 0.6, len * 0.6], [5.4, 0.35, len * 0.35], [8.9, 0.2, len * 0.2]]) {
+      for (const [r, a, d] of few([[1, 1, len], [2.76, 0.6, len * 0.6], [5.4, 0.35, len * 0.35], [8.9, 0.2, len * 0.2]], 2)) {
         const o = osc('sine', f * r), og = gain(); env(og, t, 0.001, a, d); o.connect(og); og.connect(g); play(o, t, d);
       }
       const n = hiss(t, 0.05), b = filter('highpass', 3000), ng = gain(); env(ng, t, 0.001, 0.6, 0.03); n.connect(b); b.connect(ng); ng.connect(g);
@@ -80,7 +86,7 @@ function instruments(ctx, out, noise) {
     /** A bell, tolled: its hum, strike tone and partials, each dying away at its own pace. */
     bell(t, f = 220, len = 4, v = 1) {
       const g = gain(); g.gain.value = 0.12 * v;
-      for (const [r, a, d] of [[0.5, 0.6, len], [1, 1, len * 0.8], [1.19, 0.45, len * 0.6], [1.5, 0.35, len * 0.5], [2, 0.4, len * 0.4], [2.52, 0.25, len * 0.3], [3.01, 0.15, len * 0.2]]) {
+      for (const [r, a, d] of few([[0.5, 0.6, len], [1, 1, len * 0.8], [1.19, 0.45, len * 0.6], [1.5, 0.35, len * 0.5], [2, 0.4, len * 0.4], [2.52, 0.25, len * 0.3], [3.01, 0.15, len * 0.2]], 4)) {
         const o = osc('sine', f * r), og = gain(); env(og, t, 0.002, a, d); o.connect(og); og.connect(g); play(o, t, d);
       }
       send(g, 0.6);
@@ -89,7 +95,7 @@ function instruments(ctx, out, noise) {
     pluck(t, f, len = 0.8, v = 1, { bright = 7, bend = 0, room = 0.35 } = {}) {
       const g = gain(); env(g, t, 0.003, 0.22 * v, Math.max(0.25, len));
       const lp = filter('lowpass', f * bright, 2); lp.frequency.setValueAtTime(f * bright, t); lp.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.3), t + 0.35);
-      for (const [type, k, detune] of [['sawtooth', 0.6, -4], ['triangle', 1, 3]]) {
+      for (const [type, k, detune] of lite ? [['sawtooth', 1, 0]] : [['sawtooth', 0.6, -4], ['triangle', 1, 3]]) {
         const o = osc(type, f); o.detune.value = detune;
         if (bend) { o.frequency.setValueAtTime(f * 2 ** (bend / 12), t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); }
         const og = gain(k); o.connect(og); og.connect(lp); play(o, t, len + 0.3);
@@ -102,7 +108,7 @@ function instruments(ctx, out, noise) {
       const g = gain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12 * v, t + Math.min(0.7, len * 0.3));
       g.gain.setValueAtTime(0.12 * v, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 1.4);
       const lp = filter('lowpass', 700, 0.5);
-      for (const [type, m, d] of [['sawtooth', 1, -7], ['sawtooth', 1, 7], ['sine', 0.5, 0], ['sawtooth', 1.5, 2]]) {
+      for (const [type, m, d] of lite ? [['sawtooth', 1, 0], ['sine', 0.5, 0]] : [['sawtooth', 1, -7], ['sawtooth', 1, 7], ['sine', 0.5, 0], ['sawtooth', 1.5, 2]]) {
         const o = osc(type, f * m); o.detune.value = d; const og = gain(m === 1.5 ? 0.25 : 1); o.connect(og); og.connect(lp); play(o, t, len + 1.5);
       }
       lp.connect(g); send(g, 0.5);
@@ -111,7 +117,7 @@ function instruments(ctx, out, noise) {
     saw(t, f, len = 0.2, v = 1) {
       const g = gain(); env(g, t, 0.012, 0.11 * v, len);
       const lp = filter('lowpass', 1600, 1); lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(700, t + len);
-      for (const d of [-6, 6]) { const o = osc('sawtooth', f); o.detune.value = d; o.connect(lp); play(o, t, len + 0.05); }
+      for (const d of lite ? [0] : [-6, 6]) { const o = osc('sawtooth', f); o.detune.value = d; o.connect(lp); play(o, t, len + 0.05); }
       lp.connect(g); send(g, 0.3);
     },
     /** A bass: round, with a little edge. */
@@ -142,7 +148,7 @@ function instruments(ctx, out, noise) {
       const g = gain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13 * v, t + 0.09);
       g.gain.setValueAtTime(0.13 * v, t + Math.max(0.1, len - 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.25);
       const lp = filter('lowpass', 500, 0.8); lp.frequency.setValueAtTime(400, t); lp.frequency.linearRampToValueAtTime(1300 * v, t + 0.25);
-      for (const [type, m, d, k] of [['sawtooth', 1, -5, 1], ['sawtooth', 1, 5, 1], ['sine', 0.5, 0, 0.6]]) {
+      for (const [type, m, d, k] of lite ? [['sawtooth', 1, 0, 1.6], ['sine', 0.5, 0, 0.6]] : [['sawtooth', 1, -5, 1], ['sawtooth', 1, 5, 1], ['sine', 0.5, 0, 0.6]]) {
         const o = osc(type, f * m); o.detune.value = d; const og = gain(k); o.connect(og); og.connect(lp); play(o, t, len + 0.3);
       }
       lp.connect(g); send(g, 0.55);
@@ -411,7 +417,8 @@ export const PIECE_FOR = Object.freeze({
  */
 const AHEAD = 1.5, EVERY = 50;
 
-export function createScore(ctx, out, noise) {
+/** `lite`: a phone's lighter mix (fewer oscillators a note, a shorter room), for an audio thread that has less to spare. */
+export function createScore(ctx, out, noise, { lite = false } = {}) {
   // The mix: dry, and a room (a convolution of decaying noise), into a gentle compressor, then out.
   // (Under the fight: about −22 dB on average, and a limiter last so a drum never clips.)
   const master = ctx.createGain(); master.gain.value = 0;
@@ -423,7 +430,7 @@ export function createScore(ctx, out, noise) {
   squash.connect(trim); trim.connect(limit); limit.connect(master); master.connect(out);
   const dry = ctx.createGain(); dry.gain.value = 0.9; dry.connect(squash);
   const room = ctx.createConvolver();
-  const length = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, length, ctx.sampleRate);
+  const length = Math.floor(ctx.sampleRate * (lite ? 1.1 : 2.4)), ir = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = ir.getChannelData(c);
     for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.2;
@@ -433,7 +440,7 @@ export function createScore(ctx, out, noise) {
   // Each piece plays into a bus of its own (dry and room), so the notes it has put on ahead can be faded out
   // under the next piece, or when it stops, instead of playing on.
   const sends = { dry, room };
-  const play = instruments(ctx, sends, noise);
+  const play = instruments(ctx, sends, noise, lite);
   let bus = null;
   const newBus = (rise) => {
     const b = { dry: ctx.createGain(), room: ctx.createGain() };

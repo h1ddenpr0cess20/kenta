@@ -54,7 +54,7 @@ try {
 }
 const cam = createFightCamera(stage);
 const fx = createFx(GFX, stage.scene);
-const sound = createSound(save.settings);
+const sound = createSound(save.settings, { lite: touch });
 const hud = createHud();
 const roster = createRoster(GFX, { detail: save.settings.detail });
 const talk = createTalk({ sound });

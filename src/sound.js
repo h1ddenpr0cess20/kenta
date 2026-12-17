@@ -7,7 +7,12 @@ import { createScore, PIECE_FOR } from './music.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createSound(settings) {
+/**
+ * `lite` (a phone): the audio thread there has little to spare, and with the default, smallest buffer it runs dry
+ * under the game's load and the sound breaks up. So the context is asked for a bigger one (`latencyHint:
+ * 'playback'`: a few tens of milliseconds later, but whole), and the music plays its lighter mix.
+ */
+export function createSound(settings, { lite = false } = {}) {
   let wanted = null, score = null, heat = 0;
   const audio = createAudio({
     storageKey: 'kenta.muted',
@@ -20,7 +25,7 @@ export function createSound(settings) {
   function play(where) {
     wanted = where;
     if (!audio.ctx) return;
-    score ??= createScore(audio.ctx, audio.music, audio.noise);
+    score ??= createScore(audio.ctx, audio.music, audio.noise, { lite });
     const id = PIECE_FOR[where] ?? PIECE_FOR.menu;
     if (playing === id && score.playing) return;
     score.start(id);
@@ -30,7 +35,7 @@ export function createSound(settings) {
 
   const s = {
     audio,
-    wake: () => audio.wake(),
+    wake: () => (lite && !audio.ctx ? withBiggerBuffer(() => audio.wake()) : audio.wake()),
     /** Plays the music for 'menu' or a music id, unless it is already playing. */
     music: play,
     /** How hot the fight is, 0..1 (music.js: the parts that wait for it come in). */
@@ -136,6 +141,20 @@ export function createSound(settings) {
     lose() { audio.jingle([67, 63, 60, 55], { step: 0.18, type: 'triangle', length: 0.4, gain: 0.1 }); },
   };
   return s;
+}
+
+/**
+ * Runs `f` (which makes the audio context: the engine's `wake`) with the context made for playback, not the
+ * lowest latency: a bigger buffer, that the audio thread can keep filled. Where the browser has no such option,
+ * or any trouble, as it was.
+ */
+function withBiggerBuffer(f) {
+  const g = globalThis, key = g.AudioContext ? 'AudioContext' : 'webkitAudioContext', AC = g[key];
+  if (!AC) return f();
+  g[key] = function (options) {
+    try { return new AC({ latencyHint: 'playback', ...options }); } catch { return new AC(options); }
+  };
+  try { return f(); } finally { g[key] = AC; }
 }
 
 /** The menus' music. */
