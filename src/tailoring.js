@@ -21,17 +21,25 @@ export function fabric(G) {
   if (typeof Image === 'undefined') return {};
   if (!cloth.has(G)) {
     function tile(url, repeat, color = false) {
-      const img = new Image(), t = new G.Texture(img);
+      // A first draw can happen before the WebP has arrived. A zero-size
+      // image would give log2(0) mip levels in both renderer backends.
+      const img = new Image();
+      const pixel = color ? [255, 255, 255, 255] : [128, 128, 255, 255];
+      const t = new G.Texture({ width: 1, height: 1, data: new Uint8Array(pixel) });
       if (color) t.colorSpace = G.SRGBColorSpace;
       t.wrapS = t.wrapT = G.RepeatWrapping;
       t.repeat.set(repeat, repeat);
       t.updateMatrix();
       t.anisotropy = 8;
-      img.onload = () => { t.needsUpdate = true; };
+      img.onload = () => {
+        if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) return;
+        t.image = img;
+        t.needsUpdate = true;
+      };
       img.src = url;
       return t;
     }
-    const base = import.meta.env.BASE_URL;
+    const base = import.meta.env?.BASE_URL ?? './';
     cloth.set(G, {
       map: tile(base + 'cotton.webp', 1, true),
       detailMap: tile(base + 'cotton-detail.webp', 1),
