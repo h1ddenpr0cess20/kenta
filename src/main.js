@@ -331,7 +331,7 @@ const game = {
     sound.setVolume('music', s.music);
     sound.setVolume('sfx', s.sfx);
     talk.speed(s.text);
-    talk.voices(s.voices);
+    talk.voices(s.voices, s.remastered);
     if (roster.detail !== s.detail) { preview.clear(); roster.clear(); roster.detail = s.detail; }
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, GRAPHICS[s.graphics].pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -350,8 +350,8 @@ const game = {
     sound.intensity(0);
     if (music) sound.music(MENU_MUSIC);
   },
-  title() { game.home(); preview.title(); open(S.titleScreen(game)); },
-  mainMenu() { game.home(); preview.title(); open(S.mainMenu(game)); },
+  title() { game.home(); preview.clear(); open(S.titleScreen(game)); },
+  mainMenu() { game.home(); preview.clear(); open(S.mainMenu(game)); },
   chapters() { preview.title(); open(S.chaptersScreen(game, { onBack: () => game.mainMenu() })); },
   options() { preview.title(); open(S.optionsScreen(game, { onBack: () => game.mainMenu() })); },
   howTo() { preview.title(); open(S.howToScreen(game, { onBack: () => game.mainMenu() })); },
@@ -437,6 +437,7 @@ const director = createDirector({
   flags: () => save.flags,
   saveFlags: () => writeSave(save),
   say: (line) => talk.say(line),
+  speechLevel: () => talk.level,
   choose: (texts, prompt) => talk.choose(texts, prompt),
   card: (info) => talk.card(info),
   fade: (way) => talk.fade(way),
@@ -804,6 +805,7 @@ function step(dt) {
     for (const p of p1.presses) if (!still() || screen.press(p)) break;
   }
 
+  if (screen?.poster) return;
   if (fight) updateFight(dt, menuTook);
   else if (roaming) { if (!menuTook && !screen) roaming.update(dt); }
   else if (story) updateStory(dt, menuTook);
@@ -868,27 +870,12 @@ function updateFight(dt, menuTook) {
 // ———————————————————————————————————————————————— go
 
 game.applySettings();
-{
-  // Warm the title scene only when needed. Draw the dojo and its keeper once so their
-  // shaders are compiled and their textures sent before the title wants them.
-  const label = loading.querySelector('span');
-  label.textContent = 'Planting the trees…';
-  await treesReady;
-  label.textContent = 'Sweeping the yard…';
-  await frames(1);
-  if (!params.has('town')) {
-    usePlace('home');
-    label.textContent = 'Lighting the lanterns…';
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
-    const f = roster.fighter(kentaById('oshiro'));
-    upload(f);
-    roster.release(f);
-  }
-}
-
+// The illustrated menus need neither a dojo nor an actor. Warm the 3D
+// assets on entry to a mode, once the browser can paint its loading sign.
+await treesReady;
 if (params.has('town')) enterTown();
 else if (params.has('chapter')) playStory(params.get('chapter'));
-else { preview.title(); open(S.titleScreen(game)); sound.music(MENU_MUSIC); }
+else { open(S.titleScreen(game)); sound.music(MENU_MUSIC); }
 {
   let last = null, due = 0;
   stage.renderer.setAnimationLoop((now) => {
@@ -897,6 +884,7 @@ else { preview.title(); open(S.titleScreen(game)); sound.music(MENU_MUSIC); }
     const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     frame(dt * SPEED);
+    if (screen?.poster) return;
     stage.look();
     stage.render();
   });

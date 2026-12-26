@@ -314,12 +314,12 @@ function harbor({ GFX, kit, flat, stamps, add, lamp, live }) {
   for (const x of [-9, -2, 5, 12]) kit.torus([x, -0.55, 9.18], 0.36, 0.12, '#141414');
 
   // The boats in, tied up along the quay; a ferry out on the water.
-  const boats = [boat(GFX, 'skiff', -6, 11.6, { yaw: Math.PI / 2, y: -1.4 }), boat(GFX, 'skiff', 5.5, 12.2, { yaw: Math.PI / 2 + 0.12, y: -1.4 }), boat(GFX, 'skiff', 18.5, 2, { yaw: 0.1, y: -1.4 })];
+  const boats = [boat(GFX, 'shoei', -6, 11.6, { yaw: Math.PI / 2, y: -1.4 }), boat(GFX, 'dinghy', 5.5, 12.2, { yaw: Math.PI / 2 + 0.12, y: -1.4 }), boat(GFX, 'launch', 18.5, 2, { yaw: 0.1, y: -1.4 })];
   boats.push(boat(GFX, 'ferry', -34, 74, { yaw: 1.2, y: -1.4, w: 7, d: 26 }));
   for (const b of boats) add(b.group);
   live.push((dt, time) => boats.forEach((b, i) => b.live(time + i * 1.3)));
-  wire(kit, [-5, 0.55, 7.9], [-6.2, -0.6, 10.8], 0.2, '#c8b890');
-  wire(kit, [9, 0.55, 7.9], [6, -0.6, 11.2], 0.2, '#c8b890');
+  wire(kit, [-5, 0.55, 7.9], [-6.2, -1, 10.9], 0.2, '#c8b890');
+  wire(kit, [9, 0.55, 7.9], [6, -0.87, 11.25], 0.2, '#c8b890');
 
   // The town along the quay, fronts to the water; the row behind it; the fishery at the end.
   const row = [['machiya', 2], ['machiya', 0], ['izakaya', 0], ['machiya', 1], ['konbini', 0]];

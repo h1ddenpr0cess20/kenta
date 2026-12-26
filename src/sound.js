@@ -15,12 +15,16 @@ export function createSound(settings) {
     volume: { music: settings.music, sfx: settings.sfx },
     onWake: () => { if (wanted) play(wanted); },
   });
-  let playing = null;
+  let playing = null, musicBus;
   /** Plays the music for `where`: 'menu', or a music id (music.js: PIECE_FOR). */
   function play(where) {
     wanted = where;
     if (!audio.ctx) return;
-    score ??= createScore(audio.ctx, audio.music, audio.noise);
+    if (!musicBus) {
+      musicBus = audio.ctx.createGain();
+      musicBus.connect(audio.music);
+    }
+    score ??= createScore(audio.ctx, musicBus, audio.noise);
     const id = PIECE_FOR[where] ?? PIECE_FOR.menu;
     if (playing === id && score.playing) return;
     score.start(id);
@@ -33,6 +37,10 @@ export function createSound(settings) {
     wake: () => audio.wake(),
     /** Plays the music for 'menu' or a music id, unless it is already playing. */
     music: play,
+    // Independent of the player's volume slider, including when muted.
+    duck(on) {
+      musicBus?.gain.setTargetAtTime(on ? 0.53 : 1, audio.ctx.currentTime, on ? 0.045 : 0.22);
+    },
     /** How hot the fight is, 0..1 (music.js: the parts that wait for it come in). */
     intensity(v) { heat = v; score?.intensity(v); },
     stopMusic() { wanted = null; playing = null; score?.stop(); },

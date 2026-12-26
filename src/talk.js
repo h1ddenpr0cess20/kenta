@@ -13,7 +13,7 @@ export const SPEEDS = Object.freeze({ slow: 28, normal: 46, fast: 90 });
 export function createTalk({ root = document.getElementById('talk'), cardRoot = document.getElementById('card'), fadeRoot = document.getElementById('fade'), sound = null } = {}) {
   const who = root.querySelector('.who'), line = root.querySelector('.line'), more = root.querySelector('.more'), choices = root.querySelector('.choices');
   let current = null; // { text, shown, done, resolve, kind: 'line' | 'choice' | 'card' }
-  let skipping = false, voices = true;
+  let skipping = false, voices = true, remastered = true;
   let cps = SPEEDS.normal;
   let since = 0;
 
@@ -40,7 +40,8 @@ export function createTalk({ root = document.getElementById('talk'), cardRoot = 
   cardRoot.addEventListener('pointerdown', () => { if (current?.kind === 'card' && since > 0.8) finish(); });
 
   return {
-    voices(on) { voices = on; },
+    voices(on, useDub = true) { voices = on; remastered = useDub; },
+    get level() { return current?.speech?.level; },
     pause(on) { current?.speech?.pause(on); },
     get busy() { return !!current; },
     get skipping() { return skipping; },
@@ -55,7 +56,7 @@ export function createTalk({ root = document.getElementById('talk'), cardRoot = 
         if (skipping) { resolve(); return; }
         const c = current = { kind: 'line', text, shown: 0, resolve };
         if (voices && role && sound?.audio) {
-          c.speech = speak(sound.audio, role, text, () => { c.speech = null; });
+          c.speech = speak(sound.audio, role, text, () => { c.speech = null; }, { remastered, duck: sound.duck });
         }
         root.classList.add('on');
         root.classList.toggle('narration', !name);

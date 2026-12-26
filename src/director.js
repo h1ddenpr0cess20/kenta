@@ -494,6 +494,7 @@ export function createDirector(env) {
         } else if (!['lie', 'kneel', 'fall'].includes(a.base)) {
           f.yaw += angleTo(f.yaw, facing(a)) * (1 - Math.exp(-6 * dt));
         }
+        if (f.acting?.speaking) f.acting.talk = env.speechLevel?.() ?? 1;
         f.since += dt;
         f.pose(dt);
       }

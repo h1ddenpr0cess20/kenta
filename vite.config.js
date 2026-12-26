@@ -20,6 +20,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('/madness-engine/src/vehicles/boats/')) return 'fleet';
+          if (id.endsWith('-gi.json')) return 'uniforms';
           if (id.includes('/node_modules/madness-engine/')) return 'madness';
         },
       },

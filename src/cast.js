@@ -12,7 +12,10 @@
  * and a Kiai (`art`: a run of moves no guard stops), a `weapon` (blades.js), and the computer's habits
  * (`ai`: how often it presses, guards, sidesteps). Those who only talk have the stance they stand in.
  */
-import { createHuman } from 'madness-engine/people';
+import { portrait } from './portrait.js';
+import { dressCasual } from './wardrobe.js';
+import { dressGi, fabric } from './tailoring.js';
+import { createHuman } from 'madness-engine/people/human';
 
 const BELT = Object.freeze({ white: '#efebe1', green: '#2e7a3c', brown: '#5a3418', black: '#121212' });
 /** The orange of his father's fishing floats, which he wears from the day he opens his own dojo. */
@@ -301,8 +304,12 @@ export const kentaById = (id) => KENTA.find((k) => k.id === id) ?? KENTA[0];
 
 /** Builds person `c`'s body: the engine's human, dressed, shaped and groomed. */
 export function buildBody(GFX, c, { detail = 1 } = {}) {
-  return createHuman(GFX, {
-    sex: c.sex, detail, features: c.features, outfit: c.outfit, look: c.look,
+  const gi = c.outfit.includes('giTop');
+  const outfit = gi ? c.outfit.filter(n => n !== 'belt').map(n => n === 'trousers' ? 'giPants' : n) : c.outfit;
+  const body = createHuman(GFX, {
+    sex: c.sex, detail, features: c.features, outfit, look: c.look,
     hair: c.hair ?? null, beard: c.sex === 'male' ? c.beard ?? null : undefined, glasses: c.glasses ?? null,
   });
+  portrait(GFX, body, c);
+  return gi ? dressGi(GFX, body, c) : dressCasual(GFX, body, c, fabric(GFX));
 }

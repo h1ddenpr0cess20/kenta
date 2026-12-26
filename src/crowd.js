@@ -9,7 +9,7 @@
  * bank out of the picture is not drawn at all), and each copy has its own skin, hair and clothes (a tint over the
  * white), its own size, and turns a little its own way.
  */
-import { createHuman } from 'madness-engine/people';
+import { createHuman } from 'madness-engine/people/human';
 import { rgb } from 'madness-engine/mesher';
 import { CROWD } from './crowd.data.js';
 

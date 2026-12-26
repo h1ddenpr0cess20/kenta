@@ -10,13 +10,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "standalone": "npm run build && node tools/standalone.mjs",
     "preview": "vite preview",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
-    "madness-engine": "github:h1ddenpr0cess20/madness-engine#673518e29d7574e54c7c9d2aed67b6997f562b35"
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#958513c60ecb6338198329b4152e3549160170b6"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "vite": "^7.1.0"
   }
 }

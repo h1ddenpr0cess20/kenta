@@ -12,6 +12,7 @@
  * Okinawa's trees are the engine's grove (the Ryukyu pine, fukugi, the cherry in bloom, the banyan, itajii), each
  * grown whole, a few of each kind, and drawn as copies: a place's pines are a few pines turned and sized.
  */
+import { fishingBoat } from './boats.js';
 import { house, HOUSE_TYPES } from './houses.js';
 import { shopfront } from './shopfront.js';
 import { createBuildings } from 'madness-engine/buildings';
@@ -198,9 +199,11 @@ export function prop(GFX, kind, x, z, { yaw = 0, w = 1, d = 1, rise = 1, seed = 
   return p;
 }
 
-/** One of the engine's boats (`RIDES`: a skiff, a ferry), afloat at (x, y, z). Its `live(time)` bobs it. */
+/** A moored fishing boat or a ferry, positioned at the waterline. */
 export function boat(GFX, kind, x, z, { yaw = 0, w = 2, d = 5, y = 0, scale = 1 } = {}) {
-  const b = RIDES[kind](GFX, { w, d });
+  const b = kind === 'ferry'
+    ? RIDES.ferry(GFX, { w, d, thickness: .56 })
+    : fishingBoat(GFX, kind, color => woodMaterial(GFX, 'teak', 'sanded', { repeat: 1.7, color }));
   const holder = new GFX.Group();
   holder.add(b.group);
   holder.position.set(x, y, z);

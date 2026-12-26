@@ -46,13 +46,13 @@ const foes = (save) => PEOPLE.filter((p) => !p.talks && !p.kenta && save.met.inc
 /** The press-start screen. */
 export function titleScreen(game) {
   const el = h('div', { class: 'screen title-screen' },
-    h('div', { class: 'logo shade', html: 'Kenta<em>The Open Hand</em>' }),
-    h('div', { class: 'tag shade' }, 'Forty years. Eight lives. One empty hand.'),
-    h('div', { class: 'press shade' }, game.touch ? 'Tap to begin' : `Press ${game.label('start')}`),
+    h('div', { class: 'mast', html: '<span>Okinawa</span><i></i>1985 — 2025' }),
+    h('h1', { class: 'logo', html: 'Kenta<em>The Open Hand</em>' }),
+    h('button', { class: 'press' }, game.touch ? 'Tap to begin' : 'Press ' + game.label('start')),
+    h('div', { class: 'edition' }, 'Remastered edition'),
   );
   el.addEventListener('click', () => game.mainMenu());
-  game.preview.title();
-  return { el, nav() {}, press(name) { if (name === 'start' || name === 'tap') { game.sound.select(); game.mainMenu(); return true; } return false; } };
+  return { el, poster:true, nav() {}, press(name) { if (name === 'start' || name === 'tap') { game.sound.select(); game.mainMenu(); return true; } return false; } };
 }
 
 export function mainMenu(game) {
@@ -78,7 +78,7 @@ export function mainMenu(game) {
     menu.el,
     h('div', { class: 'foot shade', html: `${kbd(game.label('start'))} choose · ${kbd(game.label('back'))} back${s.mercy + s.cuts ? ` · Let up ${s.mercy} · Put down ${s.cuts}` : ''}` }),
   );
-  return { el, nav: menu.nav, press(name) { if (name === 'back') { game.sound.back(); game.title(); return true; } return menu.press(name); }, refresh: menu.refresh };
+  return { el, poster:true, nav: menu.nav, press(name) { if (name === 'back') { game.sound.back(); game.title(); return true; } return menu.press(name); }, refresh: menu.refresh };
 }
 
 // ———————————————————————————————————————————————— chapters
@@ -212,13 +212,20 @@ export function optionsScreen(game, { onBack }) {
   const pct = (v) => `<b>${Math.round(v * 100)}%</b>`;
   const step = (k, by) => { s[k] = Math.round(Math.min(1, Math.max(0, s[k] + by)) * 10) / 10; set(); };
   const texts = ['slow', 'normal', 'fast'];
+  const voice = () => !s.voices ? 'Blips' : s.remastered ? 'Remastered' : 'Original';
+  const changeVoice = dir => {
+    const next = cycle(['Remastered', 'Original', 'Blips'], voice(), dir);
+    s.voices = next !== 'Blips';
+    s.remastered = next === 'Remastered';
+    set();
+  };
   const flip = (k) => () => { s[k] = !s[k]; set(); };
   const menu = list([
     { label: 'Difficulty', value: () => `<b>${DIFFICULTIES[s.difficulty].name}</b>`, left: () => { s.difficulty = cycle(levels, s.difficulty, -1); set(); }, right: () => { s.difficulty = cycle(levels, s.difficulty, 1); set(); } },
     { label: 'Text Speed', value: () => `<b>${s.text[0].toUpperCase()}${s.text.slice(1)}</b>`, left: () => { s.text = cycle(texts, s.text, -1); set(); }, right: () => { s.text = cycle(texts, s.text, 1); set(); } },
     { label: 'Music', value: () => pct(s.music), left: () => step('music', -0.1), right: () => step('music', 0.1) },
     { label: 'Effects', value: () => pct(s.sfx), left: () => step('sfx', -0.1), right: () => step('sfx', 0.1) },
-    { label: 'Story Voices', value: () => s.voices ? 'Spoken' : 'Blips', left: flip('voices'), right: flip('voices') },
+    { label: 'Story Voices', value: voice, left: () => changeVoice(-1), right: () => changeVoice(1) },
     { label: 'Screen Shake', value: () => `<b>${s.shake ? 'On' : 'Off'}</b>`, left: flip('shake'), right: flip('shake') },
     { label: 'Graphics', value: () => `<b>${GRAPHICS[s.graphics].name}</b>`, left: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, -1); set(); }, right: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, 1); set(); } },
     { label: 'Model Detail', value: () => `<b>${s.detail >= 1 ? 'High' : 'Standard'}</b>`, left: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); }, right: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); } },

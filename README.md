@@ -1,13 +1,23 @@
-# Kenta: The Open Hand
+# Kenta: The Open Hand — Remastered
 
 A story-driven martial arts coming-of-age game built on the [Madness Engine](https://github.com/h1ddenpr0cess20/madness-engine). It's a spinoff of [Swords, Man.](https://github.com/h1ddenpr0cess20/swords-man) about one of its fighters: Kenta Oshiro, the man who fights swordsmen with his bare hands.
 
 He starts at fifteen, a fisherman's son in a harbor town in Okinawa with a temper and a pair of fists. He ends at fifty-five as the Open Hand, the sensei who sends men home without their swords. The forty years between are eight chapters. In each one he is who he was then, and he fights like it.
 
+## Remastered edition
+
+Kenta keeps his original face, build, hair, colors, fighting styles and progression across eight ages. The gi is fitted from the Captain Claude and Lovelace Blender wardrobes in [Madness Engine 958513c](https://github.com/h1ddenpr0cess20/madness-engine/commit/958513c60ecb6338198329b4152e3549160170b6). Sixteen character variants wear the new cut, including five stages of Kenta. The other fourteen wear fitted street clothes. In **Options**, set **Model Detail** to **High** for the most detailed face and hair. The standard setting uses lighter character meshes. Both use the new cotton textures.
+
+Look for Shoei’s teal boat *Second Chance* on the quay. The orange of its net floats is the color Kenta takes to his own dojo.
+
+Use Node.js 22.12 or later.
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+Run `npm run build` to create a website in `dist` and `npm run preview` to serve that build locally. Run `npm run standalone` to package the game, both audio tracks, the worker, fonts and artwork in one file at `dist/Kenta.html`.
 
 `?chapter=<id>` starts the story at a chapter, skipping the menus. `?renderer=webgl` forces WebGL 2, and `?lowres` draws one pixel per CSS pixel.
 
@@ -38,7 +48,7 @@ Position and progression save in this browser. Options lets you restart either c
 | 7 | The Return | 2012 | Oshiro Dojo | 42, sensei |
 | 8 | The Open Hand | 2025 | Oshiro Dojo | 55, the Open Hand |
 
-Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Characters speak as their lines appear. Press once while the text is typing to reveal it, then again to advance and stop the clip. In Options, Story Voices switches between recorded speech and the original blips. Effects controls the volume for both. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
+Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Characters speak as their lines appear. Press once while the text is typing to reveal it, then again to advance and stop the clip. In **Options**, **Story Voices** cycles through **Remastered**, **Original** and **Blips**. **Effects** sets their volume. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
 
 After the championship, Kenta goes back to the dojo before taking the ferry. A last spar with Yui and a little girl waiting on the step give him his first chance to teach. What he does comes back on the quay with Shoei in 2001 and again in the epilogue.
 
@@ -103,7 +113,7 @@ On a touch screen the fight has its buttons, and a tap moves a line on.
 ## Development
 
 ```bash
-npm test                      # the story's data, the save
+npm test                      # story, saves, speech, character geometry, boats and town
 npm run build
 node tools/sim.mjs all 6      # every story fight, computer against computer: how often Kenta wins
 node tools/tally.mjs ren19 4   # one fight in detail: what each side landed, move by move
@@ -119,31 +129,16 @@ Hamasaki’s walkable ground, scenery positions and collisions are in `src/islan
 
 Barlow Condensed and Shippori Mincho are bundled under the SIL Open Font License. See `public/fonts` for their licenses.
 
-## Generating the Classic story voices
+## Character assets
 
-The English cast is generated offline. The game fetches one MP3 at a time from `public/voice` and plays it through the engine's effects bus. Narration and the town journal stay text-only. Missing clips or unsupported decoding fall back to blips. No model, API key or speech service is needed to play.
+The two extracted wardrobe files are checked in. To refresh them, check out the pinned engine revision and run `node tools/tailor.mjs /path/to/madness-engine`. The game binds the jacket, stitching, belt and pants to the original skeleton in `src/tailoring.js`. Each finished uniform has nine meshes and 92,400 triangles. The pattern layout matters for the collar, lapels and cuffs. Check the seam indices before changing the engine pin. Use `node tools/cast-check.mjs` to build and pose all 30 variants.
 
-Lines are voiced with [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) (Apache 2.0). Each character has one approved reference voice in `tools/voices`, with a young and an old voice for Kenta, Yui, Tetsu and Saeki. Every line clones its character's voice, so the character sounds the same in every clip. Each take is pitch-checked against its reference and retried if it drifts. The references were designed from the descriptions in `CAST` in `tools/voice.py` with the VoiceDesign model.
+To bake the cotton color, surface detail and weave maps again, run `python3 tools/cotton.py` with Pillow and NumPy installed. The skin and clothing finishes are applied in `src/portrait.js` and `src/wardrobe.js`.
 
-Each spoken line in `src/story.js` also carries a `how`, an acting direction:
+## Story audio
 
-```js
-say('masa', 'You... little... Tetsu! Don\'t just stand there! Get him!', { how: 'humiliated and furious, out of breath, voice cracking into a shout' }),
-```
+The default English track has 300 new Sound takes across 18 roles. The remaining 57 lines use the recordings already in the game. These cover Sora, Kenta in the harbor, dojo and rival chapters, Yui in the dojo and rival chapters, and one line by Masa at the quay. **Original** plays the original set of 357 recordings. Narration and journal entries stay text-only.
 
-Cloning cannot take a direction, so the current clips are acted from the text alone. The directions are kept for a model that can apply them to a fixed voice. Directions are never shown in the game.
+The game loads a clip on demand. Jaw motion follows its level and the score drops during speech. If a new clip fails to load, the original plays. If neither decodes, the text uses blips. Playback needs no speech service or API key.
 
-To regenerate, run from the repository root with Python 3.12+, Node 22.12+ and FFmpeg. The model download is about 4.5 GB (9 GB with VoiceDesign for new reference voices). Rendering runs on CPU at about 30 seconds a line.
-
-```sh
-python3 -m venv ../kenta-voice
-. ../kenta-voice/bin/activate
-python -m pip install qwen-tts==0.1.1 soundfile
-node tools/lines.mjs --manifest > src/voice.json
-python tools/voice.py              # missing clips only
-python tools/voice.py masa --force # redo one character
-python tools/voice.py --design masa # a new reference voice; listen before keeping it
-node --test test/speech.test.js
-```
-
-The manifest keys include the role and exact subtitle. Editing a line's text creates a new filename. After replacing a reference voice, rerun that character with `--force`. Check names and delivery by ear before release.
+Run `node tools/lines.mjs` to list speaker IDs, text, direction, chapter and clip IDs. Each key in `src/voice.json` pairs a role and the exact subtitle with its ID. Keep the original audio in `public/voice`. For a new reviewed take, use the same ID as the filename in `public/dub` and include the ID in `src/dub.json`. The new files use mono 32 kHz MP3 at 96 kbps with mastering targets of −18 LUFS and −2 dBTP. The legacy voice generation tools are unused by this edition.

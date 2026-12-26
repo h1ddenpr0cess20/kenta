@@ -167,18 +167,25 @@ export function town({ GFX, kit, flat, stamps, add, lamp, live, sign }) {
     for (let n = -4; n <= 4; n++) flat.box([x + n * 0.09, 0.021, 21.8], [0.035, 0.012, 0.25], '#2d383d');
   }
   const moored = new Map([
-    [-26, -29],
-    [-16, -14],
-    [4, 6],
-    [14, 10],
+    [-26, -29.15],
+    [-16, -13.8],
+    [4, 6.15],
+    [14, 9.85],
     [24, 28],
     [38, 36],
   ]);
   for (const x of [-38, -26, -16, -6, 4, 14, 24, 38]) {
-    if (moored.has(x)) kit.beam([x, 0.35, 30.65], [moored.get(x), -0.68, x > 20 ? 38 : 34], 0.032, '#ab8967');
+    if (!moored.has(x)) continue;
+    const anchor = x > 20 ? [moored.get(x), -.68, 38] : [moored.get(x), x === -16 ? -.88 : -.99, 34];
+    kit.beam([x, .35, 30.65], anchor, .032, '#ab8967');
   }
-  for (const x of [-86, -63, -51, -31, -12, 8, 32, 69]) {
-    const b = boat(GFX, x === 32 ? 'ferry' : 'skiff', x, x === 32 ? 39 : 34, { yaw: 1.57, y: -1.4 });
+  const fleet = [
+    [-86, 'launch', 1.51], [-63, 'tender', -1.57], [-51, 'dinghy', 1.65],
+    [-31, 'shoei', 1.57], [-12, 'tender', -1.42], [8, 'launch', 1.52],
+    [32, 'ferry', 1.57], [69, 'dinghy', -1.63],
+  ];
+  for (const [x, kind, yaw] of fleet) {
+    const b = boat(GFX, kind, x, x === 32 ? 39 : 34, { yaw, y: -1.4, w: 3.6, d: 10 });
     add(b.group);
     live.push((dt, t) => b.live(t + x));
   }

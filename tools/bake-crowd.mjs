@@ -7,7 +7,7 @@
 // as that engine draws it.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import * as GFX from 'madness-engine/gfx';
-import { createHuman } from 'madness-engine/people';
+import { createHuman } from 'madness-engine/people/human';
 
 // (The crowd's own module reads what this writes: an empty one to start from, the first time.)
 const DATA = new URL('../src/crowd.data.js', import.meta.url);
