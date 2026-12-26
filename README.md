@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build` to create a website in `dist` and `npm run preview` to serve that build locally. Run `npm run standalone` to package the game, both audio tracks, the worker, fonts and artwork in one file at `dist/Kenta.html`.
+Run `npm run build` to create a website in `dist` and `npm run preview` to serve that build locally. Run `npm run standalone` to package the game, the soundtrack and dialogue, the worker, fonts and artwork in one file at `dist/Kenta.html`.
 
 `?chapter=<id>` starts the story at a chapter, skipping the menus. `?renderer=webgl` forces WebGL 2, and `?lowres` draws one pixel per CSS pixel.
 
@@ -48,7 +48,7 @@ Position and progression save in this browser. Options lets you restart either c
 | 7 | The Return | 2012 | Oshiro Dojo | 42, sensei |
 | 8 | The Open Hand | 2025 | Oshiro Dojo | 55, the Open Hand |
 
-Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Characters speak as their lines appear. Press once while the text is typing to reveal it, then again to advance and stop the clip. In **Options**, **Story Voices** cycles through **Remastered**, **Original** and **Blips**. **Effects** sets their volume. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
+Scenes are played on the engine's stage with its people. They walk to their marks, sit seiza, bow, and the camera cuts between a wide shot and whoever is talking. Characters speak as their lines appear. Press once while the text is typing to reveal it, then again to advance and stop the clip. In **Options**, **Story Voices** switches between **Remastered** and **Blips**. **Effects** sets their volume. Choices are remembered, and some come back later: whether he started the fight on the quay, whether he took the promoter's money, whether he gave a swordsman back his sword.
 
 After the championship, Kenta goes back to the dojo before taking the ferry. A last spar with Yui and a little girl waiting on the step give him his first chance to teach. What he does comes back on the quay with Shoei in 2001 and again in the epilogue.
 
@@ -83,7 +83,7 @@ All built from the engine's parts: its buildings (machiya, izakaya, konbini, dan
 - **The Yanbaru**: a clearing in the northern forest, with a waterfall, a torii and the hermit's hut.
 - **Oshiro Dojo**: his own place on the bluff, with coral walls, shisa on the gate and orange floats along the eaves.
 
-The music is new as well: one piece for each place and mood, written in the Ryukyu scale (sanshin, eisa drums, shakuhachi), built up as a fight gets closer.
+The new score follows Kenta from the fishing village to Tokyo and back. Unarmed fights use *Bare Knuckles*. Drawing a weapon brings in *Steel on the Beach*. The music returns to the scene when the fight ends.
 
 ## Modes
 
@@ -135,10 +135,10 @@ The two extracted wardrobe files are checked in. To refresh them, check out the 
 
 To bake the cotton color, surface detail and weave maps again, run `python3 tools/cotton.py` with Pillow and NumPy installed. The skin and clothing finishes are applied in `src/portrait.js` and `src/wardrobe.js`.
 
-## Story audio
+## Soundtrack and story audio
 
-The default English track has 300 new Sound takes across 18 roles. The remaining 57 lines use the recordings already in the game. These cover Sora, Kenta in the harbor, dojo and rival chapters, Yui in the dojo and rival chapters, and one line by Masa at the quay. **Original** plays the original set of 357 recordings. Narration and journal entries stay text-only.
+Eleven original instrumental cues made with Sound are in `public/score`. Each MP3 plays its introduction once, then repeats from the beat marked in `src/music.js`. The player crossfades on the Web Audio clock and keeps the last cue available for the return from a fight. **Music** controls the score. **Effects** controls speech, blips and action sounds.
 
-The game loads a clip on demand. Jaw motion follows its level and the score drops during speech. If a new clip fails to load, the original plays. If neither decodes, the text uses blips. Playback needs no speech service or API key.
+The remaster uses 301 new Sound recordings across 18 roles. All 357 lines retain their subtitles. Sora’s 16 lines, Kenta’s 24 lines in the harbor, dojo and rival chapters, and Yui’s 16 lines in the dojo and rival chapters are subtitle-only. The remaster includes no legacy voice recordings or speech generators. If a file is unavailable, its subtitle stays on screen. Select **Blips** to use typing sounds throughout the story.
 
-Run `node tools/lines.mjs` to list speaker IDs, text, direction, chapter and clip IDs. Each key in `src/voice.json` pairs a role and the exact subtitle with its ID. Keep the original audio in `public/voice`. For a new reviewed take, use the same ID as the filename in `public/dub` and include the ID in `src/dub.json`. The new files use mono 32 kHz MP3 at 96 kbps with mastering targets of −18 LUFS and −2 dBTP. The legacy voice generation tools are unused by this edition.
+Run `node tools/lines.mjs` to list each speaker, direction, chapter, subtitle and ID. Run `node tools/lines.mjs --missing` to see just the lines that still need recordings. The game uses `src/voice.json` to match each role and subtitle to its ID. To add a reviewed recording, save it as `public/dub/<id>.mp3` and add the ID to `src/dub.json` in sorted order. The dialogue files use mono 32 kHz MP3 at 96 kbps with mastering targets of −18 LUFS and −2 dBTP.

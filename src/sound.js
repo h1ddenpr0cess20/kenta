@@ -15,7 +15,7 @@ export function createSound(settings) {
     volume: { music: settings.music, sfx: settings.sfx },
     onWake: () => { if (wanted) play(wanted); },
   });
-  let playing = null, musicBus;
+  let musicBus;
   /** Plays the music for `where`: 'menu', or a music id (music.js: PIECE_FOR). */
   function play(where) {
     wanted = where;
@@ -24,12 +24,11 @@ export function createSound(settings) {
       musicBus = audio.ctx.createGain();
       musicBus.connect(audio.music);
     }
-    score ??= createScore(audio.ctx, musicBus, audio.noise);
+    score ??= createScore(audio.ctx, musicBus);
     const id = PIECE_FOR[where] ?? PIECE_FOR.menu;
-    if (playing === id && score.playing) return;
+    if (score.playing === id) return;
     score.start(id);
     score.intensity(heat);
-    playing = id;
   }
 
   const s = {
@@ -41,11 +40,9 @@ export function createSound(settings) {
     duck(on) {
       musicBus?.gain.setTargetAtTime(on ? 0.53 : 1, audio.ctx.currentTime, on ? 0.045 : 0.22);
     },
-    /** How hot the fight is, 0..1 (music.js: the parts that wait for it come in). */
+    /** How hot the fight is, from 0 to 1. */
     intensity(v) { heat = v; score?.intensity(v); },
-    stopMusic() { wanted = null; playing = null; score?.stop(); },
-    /** Puts the next `seconds` of the music on now, to play on through a wait that holds the page up. */
-    cover(seconds = 4) { score?.cover(seconds); },
+    stopMusic() { wanted = null; score?.stop(); },
     setVolume(which, v) { audio.setVolume(which, v); },
     toggleMute() { audio.setMuted(!audio.muted); return audio.muted; },
 

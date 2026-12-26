@@ -1,3 +1,4 @@
+import takes from '../src/dub.json' with { type: 'json' };
 import { CHAPTERS } from '../src/story.js';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -16,6 +17,9 @@ for (const chapter of CHAPTERS) visit(chapter.beats, chapter.id);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const manifest = process.argv.includes('--manifest');
-  const data = manifest ? Object.fromEntries([...lines].map(([key, line]) => [key, line.id])) : [...lines.values()];
+  const missing = process.argv.includes('--missing');
+  const clips = new Set(takes);
+  const entries = [...lines].filter(([, line]) => !missing || !clips.has(line.id));
+  const data = manifest ? Object.fromEntries(entries.map(([key, line]) => [key, line.id])) : entries.map(([, line]) => line);
   console.log(JSON.stringify(data, null, manifest ? 2 : 0));
 }

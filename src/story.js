@@ -10,7 +10,7 @@
 
 // ———————————————————————————————————————————————— the beats, written short
 
-/** A spoken line. `how` is the direction its recording is acted with (tools/voice.py); it is never shown. */
+/** A spoken line. `how` guides the performance and stays out of the subtitles. */
 const say = (who, text, o = {}) => ({ say: who, text, ...o });
 const yell = (who, text, o = {}) => ({ say: who, text, yell: true, ...o });
 const nar = (text, o = {}) => ({ narrate: text, ...o });

@@ -1,5 +1,5 @@
 // Package the built game in a single HTML file. Run after npm run build.
-// All media is embedded. Only the selected dialogue clip is decoded per line.
+// Music and speech share the embedded bank and decode on demand.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -36,7 +36,7 @@ for (const file of ['cotton.webp', 'sashiko.webp', 'cotton-detail.webp']) {
   code = code.replace('"./' + file + '"', () => JSON.stringify(data(file, 'image/webp')));
 }
 const clips = {};
-for (const group of ['voice', 'dub']) {
+for (const group of ['dub', 'score']) {
   for (const file of readdirSync('dist/' + group)) {
     const path = group + '/' + file;
     clips['./' + path] = data(path, 'audio/mpeg');

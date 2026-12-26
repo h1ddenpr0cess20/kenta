@@ -1,17 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { setImmediate as tick } from 'node:timers/promises';
 import { lines } from '../tools/lines.mjs';
 import clips from '../src/voice.json' with { type: 'json' };
 import takes from '../src/dub.json' with { type: 'json' };
 import { speak } from '../src/speech.js';
 
-test('each spoken story line has a unique recording, including branches', () => {
+test('all subtitle IDs match the script, including branches', () => {
   assert.equal(new Set(Object.values(clips)).size, lines.size);
   for (const [key, { id }] of lines) {
     assert.equal(clips[key], id, key);
-    assert.ok(statSync(new URL('../public/voice/' + id + '.mp3', import.meta.url)).size > 500, key);
   }
 });
 
@@ -27,7 +26,7 @@ function fixture(t) {
     }),
   } };
   t.mock.method(globalThis, 'fetch', async () => new Response('clip'));
-  const begin = () => speak(audio, 'kenta', 'Depends what they say.', () => events.push('fallback'));
+  const begin = () => speak(audio, 'kenta', 'Depends what they say.');
   return { begin, audio, events };
 }
 
@@ -52,7 +51,7 @@ test('a skipped line stays silent even if decoding finishes late', async t => {
   assert.deepEqual(events, []);
 });
 
-test('missing or invalid audio restores blips', async t => {
+test('missing or invalid audio stays silent', async t => {
   const { begin, audio, events } = fixture(t);
   globalThis.fetch.mock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
   begin();
@@ -60,13 +59,15 @@ test('missing or invalid audio restores blips', async t => {
   audio.ctx.decodeAudioData = async () => { throw Error('codec'); };
   begin();
   await tick();
-  assert.deepEqual(events, ['fallback', 'fallback']);
-  assert.equal(speak(audio, 'sora', '...', null), null);
+  assert.deepEqual(events, []);
+  assert.equal(speak(audio, 'sora', '...'), null);
 });
 
 
 test('the remastered track contains unique takes for existing subtitle keys', () => {
   const keys = new Set(Object.values(clips));
+  assert.equal(existsSync(new URL('../public/voice/', import.meta.url)), false);
+  assert.deepEqual(readdirSync(new URL('../public/dub/', import.meta.url)).sort(), takes.map(id => id + '.mp3'));
   assert.equal(takes.length, new Set(takes).size);
   for (const id of takes) {
     assert.ok(keys.has(id), id);
@@ -74,22 +75,21 @@ test('the remastered track contains unique takes for existing subtitle keys', ()
   }
 });
 
-test('an unavailable remaster falls back to the same line on the original track', async t => {
+test('only the new dub is requested, even when the server fails or a role is subtitle-only', async t => {
   const { audio, events } = fixture(t);
   const urls = [];
   globalThis.fetch.mock.mockImplementation(async url => {
     urls.push(url);
-    return new Response('clip', { status: url.includes('/dub/') ? 404 : 200 });
+    return new Response(null, { status: 404 });
   });
-  const line = speak(audio, 'kenta', 'Depends what they say.', () => events.push('fallback'), { remastered: true });
-  await tick();
-  assert.deepEqual(urls, ['./dub/e07fd094afb1.mp3', './voice/e07fd094afb1.mp3']);
-  assert.deepEqual(events, [0]);
-  line.stop();
-  urls.length = 0;
-  speak(audio, 'sora', 'Are you Oshiro? The one they talk about in Kagoshima?', null, { remastered: true });
-  await tick();
-  assert.deepEqual(urls, ['./voice/b53db6d31236.mp3']);
+  for (const { say, text, id } of lines.values()) {
+    const line = speak(audio, say, text);
+    assert.equal(!!line, takes.includes(id));
+    await tick();
+    line?.stop();
+  }
+  assert.deepEqual(urls.sort(), takes.map(id => './dub/' + id + '.mp3'));
+  assert.deepEqual(events, []);
 });
 
 test('jaw and music follow playback, including a pause and natural completion', async t => {
@@ -103,7 +103,7 @@ test('jaw and music follow playback, including a pause and natural completion', 
   };
   const wave = new Float32Array(3000).fill(.14, 500, 710);
   audio.ctx.decodeAudioData = async () => ({ duration: 3, sampleRate: 1000, getChannelData: () => wave });
-  const line = speak(audio, 'kenta', 'Depends what they say.', null, { remastered: true, duck: v => dips.push(v) });
+  const line = speak(audio, 'kenta', 'Depends what they say.', { duck: v => dips.push(v) });
   await tick();
   assert.equal(line.level, 0);
   audio.ctx.currentTime += .6;

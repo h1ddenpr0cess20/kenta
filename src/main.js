@@ -93,17 +93,10 @@ const places = new Map();
 let place = null;
 const builtPlace = (id) => {
   const def = id === 'town' ? TOWN : placeById(id);
-  if (!places.has(def.id)) { sound.cover(HELD); places.set(def.id, buildPlace(GFX, stage, def, shared)); }
+  if (!places.has(def.id)) places.set(def.id, buildPlace(GFX, stage, def, shared));
   return places.get(def.id);
 };
-/**
- * How long (seconds) a place or a body being made can hold the page up: the music puts that much on ahead first
- * (sound.cover), so it plays on through it.
- */
-const HELD = 7;
-/** A body for `def` from the roster, the music covered first if it is one to be made. */
 function bodyFor(def, ...rest) {
-  if (!roster.has(def)) sound.cover(HELD);
   return roster.fighter(def, ...rest);
 }
 function usePlace(id) {
@@ -331,7 +324,7 @@ const game = {
     sound.setVolume('music', s.music);
     sound.setVolume('sfx', s.sfx);
     talk.speed(s.text);
-    talk.voices(s.voices, s.remastered);
+    talk.voices(s.voices);
     if (roster.detail !== s.detail) { preview.clear(); roster.clear(); roster.detail = s.detail; }
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, GRAPHICS[s.graphics].pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -592,8 +585,8 @@ async function startFight(cfg) {
   });
   const titles = [cfg.you.title, cfg.foe.title];
   hud.setup(fighters, cfg.rounds, titles, cfg.names ?? null);
-  // A sword in it: the duel's music. Otherwise the place's own, or the scene's.
-  sound.music(!cfg.foe.weapon || cfg.foe.weapon === 'fists' ? (cfg.mode === 'story' && story?.music) || p.def.music : 'duel');
+  // Fight music is independent of the scene cue we return to afterwards.
+  sound.music(fighters.some(steel) ? 'duel' : 'fight');
   fight.match.start();
   cam.reset();
   cam.close = 0;
@@ -727,6 +720,7 @@ async function ended(winner) {
   if (cfg.mode === 'journey') {
     leaveFight();
     sound.intensity(0);
+    sound.music('harbor');
     cfg.done(won);
     return;
   }

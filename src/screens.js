@@ -212,20 +212,13 @@ export function optionsScreen(game, { onBack }) {
   const pct = (v) => `<b>${Math.round(v * 100)}%</b>`;
   const step = (k, by) => { s[k] = Math.round(Math.min(1, Math.max(0, s[k] + by)) * 10) / 10; set(); };
   const texts = ['slow', 'normal', 'fast'];
-  const voice = () => !s.voices ? 'Blips' : s.remastered ? 'Remastered' : 'Original';
-  const changeVoice = dir => {
-    const next = cycle(['Remastered', 'Original', 'Blips'], voice(), dir);
-    s.voices = next !== 'Blips';
-    s.remastered = next === 'Remastered';
-    set();
-  };
   const flip = (k) => () => { s[k] = !s[k]; set(); };
   const menu = list([
     { label: 'Difficulty', value: () => `<b>${DIFFICULTIES[s.difficulty].name}</b>`, left: () => { s.difficulty = cycle(levels, s.difficulty, -1); set(); }, right: () => { s.difficulty = cycle(levels, s.difficulty, 1); set(); } },
     { label: 'Text Speed', value: () => `<b>${s.text[0].toUpperCase()}${s.text.slice(1)}</b>`, left: () => { s.text = cycle(texts, s.text, -1); set(); }, right: () => { s.text = cycle(texts, s.text, 1); set(); } },
     { label: 'Music', value: () => pct(s.music), left: () => step('music', -0.1), right: () => step('music', 0.1) },
     { label: 'Effects', value: () => pct(s.sfx), left: () => step('sfx', -0.1), right: () => step('sfx', 0.1) },
-    { label: 'Story Voices', value: voice, left: () => changeVoice(-1), right: () => changeVoice(1) },
+    { label: 'Story Voices', value: () => s.voices ? 'Remastered' : 'Blips', left: flip('voices'), right: flip('voices') },
     { label: 'Screen Shake', value: () => `<b>${s.shake ? 'On' : 'Off'}</b>`, left: flip('shake'), right: flip('shake') },
     { label: 'Graphics', value: () => `<b>${GRAPHICS[s.graphics].name}</b>`, left: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, -1); set(); }, right: () => { s.graphics = cycle(Object.keys(GRAPHICS), s.graphics, 1); set(); } },
     { label: 'Model Detail', value: () => `<b>${s.detail >= 1 ? 'High' : 'Standard'}</b>`, left: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); }, right: () => { s.detail = s.detail >= 1 ? 0.7 : 1; set(); } },

@@ -4,9 +4,9 @@ import takes from './dub.json' with { type: 'json' };
 const dubbed = new Set(takes);
 
 /** One spoken line. The story owns its lifetime, even while it's loading. */
-export function speak(audio, role, text, fallback, { remastered = false, duck } = {}) {
+export function speak(audio, role, text, { duck } = {}) {
   const id = clips[role + '|' + text];
-  if (!id || !audio.ctx) return null;
+  if (!dubbed.has(id) || !audio.ctx) return null;
 
   const { ctx } = audio;
   const request = new AbortController();
@@ -40,24 +40,18 @@ export function speak(audio, role, text, fallback, { remastered = false, duck } 
   }
 
   async function load() {
-    const folders = remastered && dubbed.has(id) ? ['dub', 'voice'] : ['voice'];
-    for (const folder of folders) {
+    try {
+      const url = (import.meta.env?.BASE_URL ?? './') + 'dub/' + id + '.mp3';
+      const response = await fetch(url, { signal: request.signal });
+      if (!response.ok || request.signal.aborted) return;
+      buffer = await ctx.decodeAudioData(await response.arrayBuffer());
       if (request.signal.aborted) return;
-      try {
-        const url = (import.meta.env?.BASE_URL ?? './') + folder + '/' + id + '.mp3';
-        const response = await fetch(url, { signal: request.signal });
-        if (!response.ok) continue;
-        buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-        if (request.signal.aborted) return;
-        samples = buffer.getChannelData?.(0);
-        play();
-        return;
-      } catch {
-        // A damaged or unavailable take can still have a working original.
-        buffer = null;
-      }
+      samples = buffer.getChannelData?.(0);
+      play();
+    } catch {
+      // Keep the displayed subtitle if the clip is unavailable or skipped.
+      buffer = null;
     }
-    if (!request.signal.aborted) fallback();
   }
   load();
 
