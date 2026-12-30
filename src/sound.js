@@ -2,7 +2,7 @@
  * Synthesized effects, the effects bus shared with recorded speech, and the music: the game's own
  * score (music.js), a piece for each place and mood of the story, that grows as a fight heats up.
  */
-import { createAudio } from 'madness-engine/audio';
+import { createAudio } from 'madness-classics/audio';
 import { createScore, PIECE_FOR } from './music.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);

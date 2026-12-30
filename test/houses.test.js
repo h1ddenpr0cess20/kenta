@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesher } from 'madness-engine/mesher';
-import { createBuildings } from 'madness-engine/buildings';
+import { createBuildings } from 'madness-classics/buildings';
 import { house } from '../src/houses.js';
 import { shopfront } from '../src/shopfront.js';
 import { HOUSES, zfights } from '../tools/zfight.mjs';

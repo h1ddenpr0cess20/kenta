@@ -14,15 +14,15 @@
  */
 import { house, HOUSE_TYPES } from './houses.js';
 import { shopfront } from './shopfront.js';
-import { createBuildings } from 'madness-engine/buildings';
+import { createBuildings } from 'madness-classics/buildings';
 import { Batch, Mesher } from 'madness-engine/mesher';
 import { createKit } from 'madness-engine/kit';
 import { FLOORS, tiled, stucco, ashlar, rubble, cliff, timber, clapboard, hedge, shoji, corrugated } from 'madness-engine/textures/painters';
 import { woodTexture } from 'madness-engine/textures/wood';
 import { prepareTrees, treeGeometry, treeMaterials } from 'madness-engine/flora/grove';
-import { boulder } from 'madness-engine/flora';
-import { PROPS } from 'madness-engine/scenery/gear/decor';
-import { RIDES } from 'madness-engine/scenery/gear/rides';
+import { boulder } from 'madness-classics/flora';
+import { PROPS } from 'madness-classics/scenery/gear/decor';
+import { RIDES } from 'madness-classics/scenery/gear/rides';
 
 /** The grove's kinds, and how many different trees of each are grown (a tree's `seed` picks one). */
 const GROVE = new Set(['pine', 'fukugi', 'cherry', 'banyan', 'itajii']);
