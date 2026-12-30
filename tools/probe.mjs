@@ -3,7 +3,7 @@
 // HEAD=0.3 strikes with the last 0.3 m of it (a bat's barrel, a club's head) instead of along its blade, as a `head` weapon does.
 import * as GFX from 'madness-engine/gfx';
 import { createHuman } from 'madness-engine/people';
-import * as Props from 'madness-engine/props';
+import * as Props from 'madness-classics/props';
 import * as W from 'madness-engine/weapons';
 
 const man = createHuman(GFX, { detail: 0.5, glasses: null });

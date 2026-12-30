@@ -16,8 +16,8 @@ import { town } from './town.js';
  */
 import { createOcean, SEAS, SKIES, mixSky } from 'madness-engine/ocean';
 import { KEY } from 'madness-engine/stage';
-import { paintSky } from 'madness-engine/textures/skies/skyline';
-import { paintRoom } from 'madness-engine/textures/rooms/venue';
+import { paintSky } from 'madness-classics/textures/skies/skyline';
+import { paintRoom } from 'madness-classics/textures/rooms/venue';
 import { WEATHER } from 'madness-engine/effects';
 import { createCrowd } from './crowd.js';
 import { createKit, createStamps, prop, boat, floorMaterial, wallMaterial, woodMaterial, plane, room } from './world.js';
